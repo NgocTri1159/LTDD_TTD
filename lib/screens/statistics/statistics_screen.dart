@@ -12,7 +12,8 @@ class StatisticsScreen extends StatefulWidget {
   State<StatisticsScreen> createState() => _StatisticsScreenState();
 }
 
-class _StatisticsScreenState extends State<StatisticsScreen> {
+class _StatisticsScreenState extends State<StatisticsScreen>
+    with WidgetsBindingObserver {
   static const Color primaryPurple = Color(0xFF565CEB);
   static const Color cardLavender = Color(0xFFECEEFF);
   static const Color accentOrange = Color(0xFFF79E1B);
@@ -27,7 +28,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   String _rankTier = 'ĐỒNG';
   int _rankPoints = 0;
-  int _rankPosition = 0;
+  int _rankPosition = 1;
   int _level = 1;
   int _totalAnswered = 0;
   int _totalCorrect = 0;
@@ -35,11 +36,34 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   int _totalMatches = 0;
 
   String get _currentUid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get _currentEmail => FirebaseAuth.instance.currentUser?.email ?? '';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadStatistics();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadStatistics();
+    }
+  }
+
+  String _computeTierFromPoints(int points) {
+    if (points >= 1000) return 'KIM CƯƠNG';
+    if (points >= 600) return 'BẠCH KIM';
+    if (points >= 300) return 'VÀNG';
+    if (points >= 100) return 'BẠC';
+    return 'ĐỒNG';
   }
 
   Future<void> _loadStatistics() async {
@@ -57,40 +81,118 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     });
 
     try {
-      final userRow = await _supabase
-          .from('nguoi_dung')
-          .select('id, diem_rank, hang, cap_do')
-          .eq('id', _currentUid)
-          .maybeSingle();
+      // 1. Lấy thông tin người dùng (khớp theo id hoặc email)
+      core.Map<String, dynamic>? userRow;
+      if (_currentEmail.isNotEmpty) {
+        userRow = await _supabase
+            .from('nguoi_dung')
+            .select('id, diem_rank, hang, cap_do')
+            .or('id.eq.$_currentUid,email.eq.$_currentEmail')
+            .limit(1)
+            .maybeSingle();
+      } else {
+        userRow = await _supabase
+            .from('nguoi_dung')
+            .select('id, diem_rank, hang, cap_do')
+            .eq('id', _currentUid)
+            .maybeSingle();
+      }
+
+      final resolvedUserId = (userRow?['id'] ?? _currentUid).toString();
+
+      // 2. Tự động gán lại các bài thi bị lưu nhầm là 'guest' về tài khoản hiện tại
+      try {
+        await _supabase
+            .from('lich_su_thi')
+            .update({'user_id': resolvedUserId}).eq('user_id', 'guest');
+      } catch (_) {}
+
+      try {
+        await _supabase
+            .from('lan_lam_bai')
+            .update({'nguoi_dung_id': resolvedUserId})
+            .eq('nguoi_dung_id', 'guest');
+      } catch (_) {}
+
+      // 3. Lấy lịch sử từ bảng lich_su_thi (khớp theo uid, resolvedUserId, email hoặc guest)
+      final idFilters = <String>{
+        'user_id.eq.$_currentUid',
+        'user_id.eq.$resolvedUserId',
+        'user_id.eq.guest',
+        if (_currentEmail.isNotEmpty) 'user_id.eq.$_currentEmail',
+      }.join(',');
 
       final historyRes = await _supabase
           .from('lich_su_thi')
           .select('so_cau_dung, tong_so_cau, thoi_gian_lam')
-          .eq('user_id', _currentUid);
+          .or(idFilters);
 
       final historyList =
           core.List<core.Map<String, dynamic>>.from(historyRes as core.List);
 
-      final myRankPoints = (userRow?['diem_rank'] as num?)?.toInt() ?? 0;
-      final myRankTier = (userRow?['hang'] ?? 'ĐỒNG').toString();
-      final myLevel = (userRow?['cap_do'] as num?)?.toInt() ?? 1;
-
-      // Tính thứ hạng thực tế trên toàn hệ thống
-      final higherUsers = await _supabase
-          .from('nguoi_dung')
-          .select('id')
-          .eq('trang_thai', true)
-          .gt('diem_rank', myRankPoints);
-
       int answered = 0;
       int correct = 0;
       int seconds = 0;
+      int matches = historyList.length;
 
-      for (final item in historyList) {
-        answered += (item['tong_so_cau'] as num?)?.toInt() ?? 0;
-        correct += (item['so_cau_dung'] as num?)?.toInt() ?? 0;
-        seconds += _parseDurationToSeconds(item['thoi_gian_lam']?.toString());
+      if (historyList.isNotEmpty) {
+        for (final item in historyList) {
+          answered += (item['tong_so_cau'] as num?)?.toInt() ?? 0;
+          correct += (item['so_cau_dung'] as num?)?.toInt() ?? 0;
+          seconds += _parseDurationToSeconds(item['thoi_gian_lam']?.toString());
+        }
+      } else {
+        // Fallback sang bảng lan_lam_bai nếu dữ liệu nằm ở bảng này
+        final attemptFilters = <String>{
+          'nguoi_dung_id.eq.$_currentUid',
+          'nguoi_dung_id.eq.$resolvedUserId',
+          'nguoi_dung_id.eq.guest',
+          if (_currentEmail.isNotEmpty) 'nguoi_dung_id.eq.$_currentEmail',
+        }.join(',');
+
+        final attemptRes = await _supabase
+            .from('lan_lam_bai')
+            .select('so_cau_dung, tong_so_cau, thoi_gian_lam_bai_giay')
+            .or(attemptFilters);
+
+        final attemptList =
+            core.List<core.Map<String, dynamic>>.from(attemptRes as core.List);
+
+        matches = attemptList.length;
+        for (final item in attemptList) {
+          answered += (item['tong_so_cau'] as num?)?.toInt() ?? 0;
+          correct += (item['so_cau_dung'] as num?)?.toInt() ?? 0;
+          seconds += (item['thoi_gian_lam_bai_giay'] as num?)?.toInt() ?? 0;
+        }
       }
+
+      // 4. Lấy điểm rank & tự đồng bộ nếu database chưa cộng đủ điểm từ lịch sử
+      int myRankPoints = (userRow?['diem_rank'] as num?)?.toInt() ?? 0;
+      String myRankTier = (userRow?['hang'] ?? 'ĐỒNG').toString();
+      int myLevel = (userRow?['cap_do'] as num?)?.toInt() ?? 1;
+
+      final calculatedPoints = correct * 10 + matches * 5;
+      if (matches > 0 && myRankPoints < calculatedPoints) {
+        myRankPoints = calculatedPoints;
+        myLevel = (myRankPoints ~/ 100) + 1;
+        myRankTier = _computeTierFromPoints(myRankPoints);
+
+        if (userRow != null) {
+          await _supabase.from('nguoi_dung').update({
+            'diem_rank': myRankPoints,
+            'diem_kinh_nghiem': myRankPoints,
+            'tong_diem': correct,
+            'cap_do': myLevel,
+            'hang': myRankTier,
+          }).eq('id', resolvedUserId);
+        }
+      }
+
+      // 5. Tính thứ hạng thực tế trên toàn hệ thống
+      final higherUsers = await _supabase
+          .from('nguoi_dung')
+          .select('id')
+          .gt('diem_rank', myRankPoints);
 
       if (!mounted) return;
       setState(() {
@@ -98,7 +200,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         _rankPoints = myRankPoints;
         _rankPosition = (higherUsers as core.List).length + 1;
         _level = myLevel;
-        _totalMatches = historyList.length;
+        _totalMatches = matches;
         _totalAnswered = answered;
         _totalCorrect = correct;
         _totalPlaySeconds = seconds;
@@ -161,6 +263,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         backgroundColor: primaryPurple,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Làm mới dữ liệu',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadStatistics,
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(

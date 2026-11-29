@@ -7,12 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:110209369523:android:ba4a1e9dece3aa146c37c6",
+        "mobilesdk_app_id": "1:110209369523:android:48fafed7cb5f3b426c37c6",
         "android_client_info": {
-          "package_name": "com.example.quizz_master"
+          "package_name": "com.example.quiz_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "110209369523-4l8gtoko728k3cidoae2iqvktrlifpn1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB6SvvqmcldY1sRhXmLZ1EYCj9cnEeAOCo"
@@ -20,7 +25,63 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "110209369523-4l8gtoko728k3cidoae2iqvktrlifpn1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "110209369523-j0bni5lnlamir7p24uakndjivqd4lkmh.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.quizApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:110209369523:android:ba4a1e9dece3aa146c37c6",
+        "android_client_info": {
+          "package_name": "com.example.quizz_master"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "110209369523-flf2d9so3avn3tviv7vc2h5ifadaij4g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.quizz_master",
+            "certificate_hash": "2f6bf2636634d40933612ab4a0a083e7d5cc0127"
+          }
+        },
+        {
+          "client_id": "110209369523-4l8gtoko728k3cidoae2iqvktrlifpn1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6SvvqmcldY1sRhXmLZ1EYCj9cnEeAOCo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "110209369523-4l8gtoko728k3cidoae2iqvktrlifpn1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "110209369523-j0bni5lnlamir7p24uakndjivqd4lkmh.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.quizApp"
+              }
+            }
+          ]
         }
       }
     }
