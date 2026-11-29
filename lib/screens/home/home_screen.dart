@@ -20,6 +20,7 @@ import '../../screens/room/room_list_screen.dart';
 import '../../screens/room/room_lobby_screen.dart';
 import '../../screens/ranking/leaderboard_screen.dart';
 import '../../screens/statistics/statistics_screen.dart';
+import '../../screens/history/quiz_history_screen.dart';
 import '../../models/subject_model.dart';
 import '../../services/subject_service.dart';
 import '../../screens/friends/friends_tab.dart';
@@ -1566,58 +1567,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================
 
   Widget _buildHistoryPage() {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  color: cardLavender,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.history_rounded,
-                  color: primaryPurple,
-                  size: 44,
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Lịch sử làm bài',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: darkText,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Xem lại các bài kiểm tra bạn đã hoàn thành và theo dõi điểm số.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey, height: 1.5),
-              ),
-              const SizedBox(height: 22),
-              ElevatedButton(
-                onPressed: () => _showComingSoon('Lịch sử làm bài'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryPurple,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text('Xem chi tiết lịch sử'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return const QuizHistoryScreen();
   }
 
   // =========================

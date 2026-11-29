@@ -1,7 +1,6 @@
 ﻿import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
-import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -9,9 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 class BackendService {
-  static final core.String baseUrl = kIsWeb
-      ? 'http://localhost:3000'
-      : (Platform.isAndroid ? 'http://10.0.2.2:3000' : 'http://localhost:3000');
+  static const core.String baseUrl = 'https://ltdd-ttd.onrender.com';
 
   // Đợi Firebase Auth khôi phục phiên đăng nhập (tránh lỗi User not signed in khi F5 trên Web)
   static core.Future<User> _getAuthenticatedUser() async {
@@ -73,7 +70,7 @@ class BackendService {
         throw core.Exception('Unsupported HTTP method: $method');
     }
 
-    return await requestFuture.timeout(const core.Duration(seconds: 15));
+    return await requestFuture.timeout(const core.Duration(seconds: 60));
   }
 
   // Public wrappers
@@ -205,7 +202,7 @@ class BackendService {
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'email': email.trim()}),
         )
-        .timeout(const core.Duration(seconds: 20));
+        .timeout(const core.Duration(seconds: 60));
 
     core.Map<core.String, dynamic> data = {};
     try {
@@ -230,7 +227,7 @@ class BackendService {
             'otp': otp.trim(),
           }),
         )
-        .timeout(const core.Duration(seconds: 15));
+        .timeout(const core.Duration(seconds: 60));
 
     core.Map<core.String, dynamic> data = {};
     try {
@@ -257,7 +254,7 @@ class BackendService {
             'newPassword': newPassword,
           }),
         )
-        .timeout(const core.Duration(seconds: 15));
+        .timeout(const core.Duration(seconds: 60));
 
     core.Map<core.String, dynamic> data = {};
     try {

@@ -4,9 +4,7 @@ import '../../models/subject_model.dart';
 import '../../services/role_service.dart';
 import '../../services/subject_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_confirm_dialog.dart';
-import '../../widgets/common/empty_state_widget.dart';
 import '../../widgets/common/error_state_widget.dart';
 import '../../widgets/common/loading_widget.dart';
 import 'subject_form_screen.dart';
@@ -19,6 +17,12 @@ class AdminSubjectScreen extends StatefulWidget {
 }
 
 class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
+  static const Color primaryPurple = Color(0xFF565CEB);
+  static const Color darkPurple = Color(0xFF3E44C6);
+  static const Color bgLight = Color(0xFFF4F6FC);
+  static const Color darkText = Color(0xFF1E1E2C);
+  static const Color mutedText = Color(0xFF6B708D);
+
   final TextEditingController _searchController = TextEditingController();
 
   late Future<List<SubjectModel>> _subjectsFuture;
@@ -45,9 +49,20 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
     });
   }
 
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty || _statusFilter != 'all';
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = 'all';
+    });
+  }
+
   Color _getSubjectColor(String? colorValue) {
     if (colorValue == null || colorValue.trim().isEmpty) {
-      return AppTheme.primary;
+      return primaryPurple;
     }
     try {
       String hex = colorValue.trim().replaceAll('#', '');
@@ -55,11 +70,11 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
         hex = 'FF$hex';
       }
       if (hex.length != 8) {
-        return AppTheme.primary;
+        return primaryPurple;
       }
       return Color(int.parse(hex, radix: 16));
     } catch (_) {
-      return AppTheme.primary;
+      return primaryPurple;
     }
   }
 
@@ -69,7 +84,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
       if (symbol.characters.length <= 2) {
         return Text(
           symbol,
-          style: const TextStyle(fontSize: 26),
+          style: const TextStyle(fontSize: 25),
           textAlign: TextAlign.center,
         );
       }
@@ -77,7 +92,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
     return Icon(
       Icons.menu_book_rounded,
       color: color,
-      size: 26,
+      size: 25,
     );
   }
 
@@ -172,7 +187,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                 ? 'Đã khóa môn học "${subject.tenMon}".'
                 : 'Đã mở khóa môn học "${subject.tenMon}".',
           ),
-          backgroundColor: AppTheme.success,
+          backgroundColor: const Color(0xFF16A34A),
         ),
       );
     } catch (e) {
@@ -190,134 +205,297 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
     }
   }
 
+  Widget _buildHeader(double topPadding) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 18),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [primaryPurple, darkPurple],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () => Navigator.pop(context),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                  const Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          'Quản lý môn học',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Danh mục môn học, thứ tự và trạng thái hiển thị',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFDCE0FF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: _loadSubjects,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.refresh_rounded,
+                        color: Colors.white,
+                        size: 21,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _searchController,
+                onChanged: (val) => setState(() => _searchQuery = val),
+                style: const TextStyle(fontSize: 14, color: darkText),
+                decoration: InputDecoration(
+                  hintText: 'Tìm kiếm theo tên môn học hoặc mô tả...',
+                  hintStyle: const TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 13.5,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: primaryPurple,
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: mutedText,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required String label,
+    required int count,
+    required IconData icon,
+    required Color color,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? color : const Color(0xFFE4E7F5),
+              width: isSelected ? 1.6 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: isSelected ? 0.14 : 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: isSelected ? color : darkText,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSummaryBar(List<SubjectModel> subjects) {
     final total = subjects.length;
     final activeCount = subjects.where((s) => s.trangThai).length;
     final lockedCount = total - activeCount;
 
-    Widget statPill({
-      required String label,
-      required int count,
-      required String filterKey,
-      required Color color,
-    }) {
-      final isSelected = _statusFilter == filterKey;
-      return Expanded(
-        child: InkWell(
-          onTap: () => setState(() => _statusFilter = filterKey),
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-            decoration: BoxDecoration(
-              color: isSelected ? color : Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isSelected ? color : AppTheme.cardBorder,
-              ),
-              boxShadow: [
-                if (isSelected)
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: isSelected ? Colors.white : color,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected
-                        ? Colors.white.withValues(alpha: 0.92)
-                        : AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+    return Row(
+      children: [
+        _buildStatCard(
+          label: 'Tất cả môn',
+          count: total,
+          icon: Icons.menu_book_rounded,
+          color: primaryPurple,
+          isSelected: _statusFilter == 'all',
+          onTap: () => setState(() => _statusFilter = 'all'),
+        ),
+        const SizedBox(width: 10),
+        _buildStatCard(
+          label: 'Hoạt động',
+          count: activeCount,
+          icon: Icons.check_circle_rounded,
+          color: const Color(0xFF16A34A),
+          isSelected: _statusFilter == 'active',
+          onTap: () => setState(
+            () => _statusFilter =
+                _statusFilter == 'active' ? 'all' : 'active',
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-      child: Row(
-        children: [
-          statPill(
-            label: 'Tất cả môn',
-            count: total,
-            filterKey: 'all',
-            color: AppTheme.primary,
+        const SizedBox(width: 10),
+        _buildStatCard(
+          label: 'Đã khóa',
+          count: lockedCount,
+          icon: Icons.lock_rounded,
+          color: const Color(0xFFDC2626),
+          isSelected: _statusFilter == 'locked',
+          onTap: () => setState(
+            () => _statusFilter =
+                _statusFilter == 'locked' ? 'all' : 'locked',
           ),
-          const SizedBox(width: 10),
-          statPill(
-            label: 'Đang hoạt động',
-            count: activeCount,
-            filterKey: 'active',
-            color: AppTheme.success,
-          ),
-          const SizedBox(width: 10),
-          statPill(
-            label: 'Đã khóa',
-            count: lockedCount,
-            filterKey: 'locked',
-            color: AppTheme.error,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildSubjectCard(SubjectModel subject) {
     final color = _getSubjectColor(subject.mauSac);
+    final isLocked = !subject.trangThai;
 
-    return AppCard(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.zero,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isLocked ? const Color(0xFFFECACA) : const Color(0xFFE4E7F5),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: primaryPurple.withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
           decoration: BoxDecoration(
             border: Border(
               left: BorderSide(color: color, width: 5),
             ),
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(15),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Icon môn học
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 50,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: color.withAlpha(28),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: color.withAlpha(60)),
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: color.withValues(alpha: 0.3)),
                     ),
                     child: _buildSubjectIcon(subject, color),
                   ),
                   const SizedBox(width: 14),
-
-                  // Thông tin môn học
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,22 +506,23 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                               child: Text(
                                 subject.tenMon,
                                 style: const TextStyle(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: darkText,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
+                                horizontal: 8,
+                                vertical: 3,
                               ),
                               decoration: BoxDecoration(
                                 color: subject.trangThai
-                                    ? AppTheme.successContainer
-                                    : AppTheme.errorContainer,
-                                borderRadius: BorderRadius.circular(20),
+                                    ? const Color(0xFFECFDF5)
+                                    : const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -352,22 +531,20 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                                     subject.trangThai
                                         ? Icons.check_circle_rounded
                                         : Icons.lock_rounded,
-                                    size: 13,
+                                    size: 12,
                                     color: subject.trangThai
-                                        ? AppTheme.success
-                                        : AppTheme.error,
+                                        ? const Color(0xFF16A34A)
+                                        : const Color(0xFFDC2626),
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    subject.trangThai
-                                        ? 'Hoạt động'
-                                        : 'Đã khóa',
+                                    subject.trangThai ? 'Hoạt động' : 'Đã khóa',
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: subject.trangThai
-                                          ? AppTheme.success
-                                          : AppTheme.error,
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFFDC2626),
                                     ),
                                   ),
                                 ],
@@ -375,7 +552,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
                         Text(
                           subject.moTa?.trim().isNotEmpty == true
                               ? subject.moTa!
@@ -383,37 +560,36 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.textSecondary,
+                            fontSize: 12.5,
+                            color: mutedText,
                             height: 1.4,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.background,
+                            color: const Color(0xFFEEF2FF),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppTheme.cardBorder),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
                                 Icons.sort_rounded,
-                                size: 13,
-                                color: AppTheme.primary,
+                                size: 12,
+                                color: primaryPurple,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 'Thứ tự hiển thị: ${subject.thuTuHienThi}',
                                 style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: primaryPurple,
                                 ),
                               ),
                             ],
@@ -424,12 +600,9 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                   ),
                 ],
               ),
-
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: AppTheme.cardBorder),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: Color(0xFFECEFF9)),
               const SizedBox(height: 10),
-
-              // Nút hành động
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -440,9 +613,10 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: const Text('Chỉnh sửa'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primary,
+                      foregroundColor: primaryPurple,
+                      backgroundColor: const Color(0xFFF5F7FF),
                       side: BorderSide(
-                        color: AppTheme.primary.withValues(alpha: 0.4),
+                        color: primaryPurple.withValues(alpha: 0.35),
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -452,13 +626,13 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  TextButton.icon(
+                  OutlinedButton.icon(
                     onPressed: _isProcessing
                         ? null
                         : () => _toggleSubjectStatus(subject),
@@ -469,13 +643,18 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                       size: 16,
                     ),
                     label: Text(subject.trangThai ? 'Khóa môn' : 'Mở khóa'),
-                    style: TextButton.styleFrom(
-                      foregroundColor:
-                          subject.trangThai ? AppTheme.error : AppTheme.success,
-                      backgroundColor: (subject.trangThai
-                              ? AppTheme.error
-                              : AppTheme.success)
-                          .withValues(alpha: 0.08),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: subject.trangThai
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF16A34A),
+                      backgroundColor: subject.trangThai
+                          ? const Color(0xFFFEF2F2)
+                          : const Color(0xFFECFDF5),
+                      side: BorderSide(
+                        color: subject.trangThai
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFF6EE7B7),
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 8,
@@ -484,8 +663,8 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -500,196 +679,160 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).padding.top;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text(
-          'Quản lý môn học',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppTheme.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Tải lại',
-            onPressed: _loadSubjects,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'Thêm môn học',
-            onPressed: _openAddSubject,
-            icon: const Icon(Icons.add_circle_outline_rounded),
-          ),
-        ],
-      ),
+      backgroundColor: bgLight,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAddSubject,
-        backgroundColor: AppTheme.primary,
+        backgroundColor: primaryPurple,
         foregroundColor: Colors.white,
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Thêm môn học',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Column(
-            children: [
-              // Thanh tìm kiếm
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) {
-                    setState(() => _searchQuery = val);
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Tìm kiếm theo tên môn học hoặc mô tả...',
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: AppTheme.primary,
+      body: Column(
+        children: [
+          _buildHeader(topPadding),
+          Expanded(
+            child: FutureBuilder<List<SubjectModel>>(
+              future: _subjectsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const LoadingWidget(
+                    message: 'Đang tải danh sách môn học...',
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return RefreshIndicator(
+                    onRefresh: () async => _loadSubjects(),
+                    color: primaryPurple,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: ErrorStateWidget(
+                              errorMessage: snapshot.error.toString(),
+                              onRetry: _loadSubjects,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 16,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.cardBorder),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.cardBorder),
+                  );
+                }
+
+                final subjects = snapshot.data ?? [];
+                final filtered = _filterSubjects(subjects);
+
+                return RefreshIndicator(
+                  onRefresh: () async => _loadSubjects(),
+                  color: primaryPurple,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 88),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 820),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (subjects.isNotEmpty) ...[
+                              _buildSummaryBar(subjects),
+                              const SizedBox(height: 14),
+                            ],
+                            if (filtered.isEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 42,
+                                  horizontal: 20,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: const Color(0xFFE4E7F5),
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Icon(
+                                      Icons.menu_book_rounded,
+                                      size: 46,
+                                      color: Color(0xFFA5B4FC),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      _hasActiveFilters
+                                          ? 'Không tìm thấy môn học phù hợp'
+                                          : 'Chưa có môn học nào',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: darkText,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _hasActiveFilters
+                                          ? 'Không có môn học nào khớp với điều kiện lọc hiện tại.'
+                                          : 'Hãy nhấn "Thêm môn học" để tạo môn học đầu tiên cho hệ thống.',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: mutedText,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: primaryPurple,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                      ),
+                                      onPressed: _hasActiveFilters
+                                          ? _resetFilters
+                                          : _openAddSubject,
+                                      icon: Icon(
+                                        _hasActiveFilters
+                                            ? Icons.refresh_rounded
+                                            : Icons.add_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        _hasActiveFilters
+                                            ? 'Xóa bộ lọc'
+                                            : 'Thêm môn học ngay',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              ...filtered.map(_buildSubjectCard),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-
-              // Danh sách môn học
-              Expanded(
-                child: FutureBuilder<List<SubjectModel>>(
-                  future: _subjectsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const LoadingWidget(
-                        message: 'Đang tải danh sách môn học...',
-                      );
-                    }
-
-                    if (snapshot.hasError) {
-                      return RefreshIndicator(
-                        onRefresh: () async => _loadSubjects(),
-                        color: AppTheme.primary,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: constraints.maxHeight,
-                                ),
-                                child: ErrorStateWidget(
-                                  errorMessage: snapshot.error.toString(),
-                                  onRetry: _loadSubjects,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    }
-
-                    final subjects = snapshot.data ?? [];
-                    final filtered = _filterSubjects(subjects);
-
-                    return Column(
-                      children: [
-                        if (subjects.isNotEmpty) _buildSummaryBar(subjects),
-                        Expanded(
-                          child: filtered.isEmpty
-                              ? RefreshIndicator(
-                                  onRefresh: () async => _loadSubjects(),
-                                  color: AppTheme.primary,
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      return SingleChildScrollView(
-                                        physics:
-                                            const AlwaysScrollableScrollPhysics(),
-                                        child: ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            minHeight: constraints.maxHeight,
-                                          ),
-                                          child: EmptyStateWidget(
-                                            icon: Icons.menu_book_rounded,
-                                            title: _searchQuery.isEmpty &&
-                                                    _statusFilter == 'all'
-                                                ? 'Chưa có môn học nào'
-                                                : 'Không tìm thấy môn học',
-                                            message: _searchQuery.isEmpty &&
-                                                    _statusFilter == 'all'
-                                                ? 'Hãy nhấn "Thêm môn học" để tạo môn học đầu tiên cho hệ thống.'
-                                                : 'Không có môn học nào khớp với điều kiện lọc hiện tại.',
-                                            actionText: _searchQuery.isNotEmpty ||
-                                                    _statusFilter != 'all'
-                                                ? 'Xóa bộ lọc'
-                                                : 'Thêm môn học ngay',
-                                            onAction: _searchQuery.isNotEmpty ||
-                                                    _statusFilter != 'all'
-                                                ? () {
-                                                    _searchController.clear();
-                                                    setState(() {
-                                                      _searchQuery = '';
-                                                      _statusFilter = 'all';
-                                                    });
-                                                  }
-                                                : _openAddSubject,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                )
-                              : RefreshIndicator(
-                                  onRefresh: () async => _loadSubjects(),
-                                  color: AppTheme.primary,
-                                  child: ListView.builder(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      8,
-                                      16,
-                                      84,
-                                    ),
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    itemCount: filtered.length,
-                                    itemBuilder: (context, index) {
-                                      return _buildSubjectCard(filtered[index]);
-                                    },
-                                  ),
-                                ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

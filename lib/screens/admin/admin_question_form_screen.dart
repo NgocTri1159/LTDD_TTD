@@ -64,6 +64,13 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     super.dispose();
   }
 
+  String? _extractUploadedUrl(Map<String, dynamic> file) {
+    final raw = file['url'] ?? file['publicUrl'] ?? file['path'];
+    final url = raw?.toString().trim();
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
   Future<void> _pickImage() async {
     setState(() => _uploadingImage = true);
 
@@ -72,9 +79,9 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
 
       if (file == null) return;
 
-      final url = file['url'] as String?;
+      final url = _extractUploadedUrl(file);
 
-      if (url == null || url.isEmpty) {
+      if (url == null) {
         throw Exception('Không nhận được URL hình ảnh');
       }
 
@@ -88,9 +95,13 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi upload hình ảnh: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lỗi upload hình ảnh: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _uploadingImage = false);
@@ -106,9 +117,9 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
 
       if (file == null) return;
 
-      final url = file['url'] as String?;
+      final url = _extractUploadedUrl(file);
 
-      if (url == null || url.isEmpty) {
+      if (url == null) {
         throw Exception('Không nhận được URL âm thanh');
       }
 
@@ -122,9 +133,13 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi upload âm thanh: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lỗi upload âm thanh: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _uploadingAudio = false);
@@ -138,9 +153,19 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     }
 
     if (_selectedSubjectId == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Vui lòng chọn môn học')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng chọn môn học')),
+      );
+      return;
+    }
+
+    final normalizedAnswers = _answerControllers
+        .map((c) => c.text.trim().toLowerCase())
+        .toSet();
+    if (normalizedAnswers.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Các đáp án không được trùng nhau')),
+      );
       return;
     }
 
@@ -343,69 +368,72 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
           final letter = String.fromCharCode(65 + index);
           final isCorrect = _correctAnswerIndex == index;
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: isCorrect
-                  ? AppTheme.success.withValues(alpha: 0.06)
-                  : AppTheme.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isCorrect ? AppTheme.success : AppTheme.cardBorder,
+          return GestureDetector(
+            onTap: () => setState(() => _correctAnswerIndex = index),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isCorrect
+                    ? AppTheme.success.withValues(alpha: 0.06)
+                    : AppTheme.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isCorrect ? AppTheme.success : AppTheme.cardBorder,
+                ),
               ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Radio<int>(
-                  value: index,
-                  activeColor: AppTheme.success,
-                ),
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: isCorrect
-                      ? AppTheme.success.withValues(alpha: 0.15)
-                      : Colors.grey.withValues(alpha: 0.15),
-                  child: Text(
-                    letter,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: isCorrect ? AppTheme.success : Colors.grey,
-                    ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Radio<int>(
+                    value: index,
+                    activeColor: AppTheme.success,
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _answerControllers[index],
-                    decoration: InputDecoration(
-                      labelText: 'Đáp án $letter',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: isCorrect
+                        ? AppTheme.success.withValues(alpha: 0.15)
+                        : Colors.grey.withValues(alpha: 0.15),
+                    child: Text(
+                      letter,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isCorrect ? AppTheme.success : Colors.grey,
                       ),
-                      isDense: true,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Vui lòng nhập đáp án $letter';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                if (isCorrect)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Icon(
-                      Icons.check_circle_rounded,
-                      color: AppTheme.success,
                     ),
                   ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _answerControllers[index],
+                      decoration: InputDecoration(
+                        labelText: 'Đáp án $letter',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                        isDense: true,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Vui lòng nhập đáp án $letter';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  if (isCorrect)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        color: AppTheme.success,
+                      ),
+                    ),
+                ],
+              ),
             ),
           );
         }),
@@ -579,7 +607,6 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                           _buildDifficultyDropdown(),
                         ],
                       ),
-
                       _buildSectionCard(
                         title: 'Điểm và thời gian',
                         icon: Icons.timer_outlined,
@@ -591,8 +618,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                                   controller: _pointController,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
+                                    decimal: true,
+                                  ),
                                   inputFormatters: [
                                     FilteringTextInputFormatter.allow(
                                       RegExp(r'[0-9.]'),
@@ -618,7 +645,6 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                           ),
                         ],
                       ),
-
                       _buildSectionCard(
                         title: 'Danh sách đáp án',
                         icon: Icons.checklist_rounded,
@@ -634,7 +660,6 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                           _buildAnswers(),
                         ],
                       ),
-
                       _buildSectionCard(
                         title: 'Giải thích đáp án',
                         icon: Icons.lightbulb_outline,
@@ -649,13 +674,11 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                           ),
                         ],
                       ),
-
                       _buildSectionCard(
                         title: 'Hình ảnh và âm thanh',
                         icon: Icons.perm_media_outlined,
                         children: [_buildMediaSection()],
                       ),
-
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
@@ -663,8 +686,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                         child: ElevatedButton.icon(
                           onPressed:
                               _saving || _uploadingImage || _uploadingAudio
-                              ? null
-                              : _saveQuestion,
+                                  ? null
+                                  : _saveQuestion,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.primary,
                             foregroundColor: Colors.white,
