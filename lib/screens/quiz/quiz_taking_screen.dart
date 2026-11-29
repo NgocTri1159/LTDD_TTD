@@ -23,6 +23,12 @@ class QuizTakingScreen extends StatefulWidget {
 }
 
 class _QuizTakingScreenState extends State<QuizTakingScreen> {
+  static const Color primaryPurple = Color(0xFF565CEB);
+  static const Color darkPurple = Color(0xFF3E44C6);
+  static const Color bgLight = Color(0xFFF4F6FC);
+  static const Color darkText = Color(0xFF1E1E2C);
+  static const Color mutedText = Color(0xFF6B708D);
+
   final PageController _pageController = PageController();
 
   bool _isLoading = true;
@@ -127,30 +133,65 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
     return '$mins:$secs';
   }
 
+  int get _answeredCount =>
+      _selectedAnswers.values.where((s) => s.isNotEmpty).length;
+
   Future<void> _confirmSubmit() async {
-    final unanswered = _questions.length - _selectedAnswers.length;
+    final unanswered = _questions.length - _answeredCount;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Nộp bài thi'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.task_alt_rounded,
+                color: Color(0xFF16A34A),
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'Nộp bài thi',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17.5),
+            ),
+          ],
+        ),
         content: Text(
           unanswered > 0
-              ? 'Bạn còn $unanswered câu chưa chọn đáp án. Bạn vẫn muốn nộp bài chứ?'
-              : 'Bạn đã trả lời tất cả câu hỏi. Xác nhận nộp bài?',
+              ? 'Bạn còn $unanswered/${_questions.length} câu chưa chọn đáp án. Bạn vẫn muốn nộp bài chứ?'
+              : 'Bạn đã hoàn thành tất cả ${_questions.length} câu hỏi. Xác nhận nộp bài ngay?',
+          style: const TextStyle(color: mutedText, height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Làm tiếp'),
+            child: const Text(
+              'Làm tiếp',
+              style: TextStyle(fontWeight: FontWeight.w700, color: mutedText),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: const Color(0xFF16A34A),
               foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Nộp bài'),
+            child: const Text(
+              'Nộp bài',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -210,7 +251,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red,
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
     }
@@ -220,23 +261,42 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Thoát bài làm?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.exit_to_app_rounded, color: Color(0xFFDC2626), size: 24),
+            SizedBox(width: 10),
+            Text(
+              'Thoát bài làm?',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17.5),
+            ),
+          ],
+        ),
         content: const Text(
           'Tiến trình làm bài hiện tại sẽ không được lưu nếu bạn thoát ngay bây giờ.',
+          style: TextStyle(color: mutedText, height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Ở lại'),
+            child: const Text(
+              'Ở lại',
+              style: TextStyle(fontWeight: FontWeight.w700, color: mutedText),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Thoát'),
+            child: const Text(
+              'Thoát',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -247,60 +307,240 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   void _showQuestionGrid() {
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Danh sách câu hỏi',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            GridView.builder(
-              shrinkWrap: true,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-              ),
-              itemCount: _questions.length,
-              itemBuilder: (context, index) {
-                final qId = _questions[index].id;
-                final isAnswered = (_selectedAnswers[qId]?.isNotEmpty ?? false);
-                final isCurrent = index == _currentIndex;
-                return InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _pageController.jumpToPage(index);
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isAnswered
-                          ? const Color(0xFF4F46E5)
-                          : const Color(0xFFF1F5F9),
-                      border: isCurrent
-                          ? Border.all(color: Colors.orange, width: 2.5)
-                          : null,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${index + 1}',
+      builder: (_) => Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Danh sách câu hỏi',
                       style: TextStyle(
-                        color:
-                            isAnswered ? Colors.white : const Color(0xFF334155),
-                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: darkText,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Đã làm: $_answeredCount/${_questions.length}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: primaryPurple,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.25,
+                    ),
+                    itemCount: _questions.length,
+                    itemBuilder: (context, index) {
+                      final qId = _questions[index].id;
+                      final isAnswered =
+                          (_selectedAnswers[qId]?.isNotEmpty ?? false);
+                      final isCurrent = index == _currentIndex;
+                      return InkWell(
+                        onTap: () {
+                          Navigator.pop(context);
+                          _pageController.jumpToPage(index);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isAnswered
+                                ? primaryPurple
+                                : const Color(0xFFF1F4FC),
+                            border: isCurrent
+                                ? Border.all(
+                                    color: const Color(0xFFF59E0B),
+                                    width: 2.2,
+                                  )
+                                : Border.all(
+                                    color: isAnswered
+                                        ? primaryPurple
+                                        : const Color(0xFFE4E7F5),
+                                  ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              color: isAnswered ? Colors.white : darkText,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(double topPadding) {
+    final progress = _questions.isNotEmpty
+        ? ((_currentIndex + 1) / _questions.length).clamp(0.0, 1.0)
+        : 0.0;
+    final bool isLowTime = _remainingSeconds <= 60;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 18),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [primaryPurple, darkPurple],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () async {
+                      final navigator = Navigator.of(context);
+                      if (await _confirmExit() && mounted) {
+                        navigator.pop();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          widget.exam.tieuDe,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Câu ${_currentIndex + 1}/${_questions.length}  •  Đã chọn $_answeredCount/${_questions.length}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFDCE0FF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isLowTime
+                          ? const Color(0xFFDC2626)
+                          : Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.timer_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _formatTime(_remainingSeconds),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  color: const Color(0xFF34D399),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -315,16 +555,24 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).padding.top;
+
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: Color(0xFFF8FAFC),
+        backgroundColor: bgLight,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(),
+              CircularProgressIndicator(color: primaryPurple),
               SizedBox(height: 16),
-              Text('Đang chuẩn bị đề thi...'),
+              Text(
+                'Đang chuẩn bị đề thi...',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: darkText,
+                ),
+              ),
             ],
           ),
         ),
@@ -333,31 +581,117 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
 
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.exam.tieuDe)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red, fontSize: 15),
+        backgroundColor: bgLight,
+        body: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [primaryPurple, darkPurple],
                 ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _initQuiz,
-                  child: const Text('Thử lại'),
-                ),
-              ],
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+              ),
+              child: Row(
+                children: [
+                  InkWell(
+                    onTap: () => Navigator.pop(context),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      widget.exam.tieuDe,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Container(
+                    margin: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE4E7F5)),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          color: Color(0xFFDC2626),
+                          size: 42,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFDC2626),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryPurple,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _initQuiz,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text(
+                            'Thử lại',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    final progress = (_currentIndex + 1) / _questions.length;
+    final bool isLastQuestion = _currentIndex == _questions.length - 1;
 
     return PopScope(
       canPop: false,
@@ -369,271 +703,349 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          foregroundColor: const Color(0xFF1E293B),
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              if (await _confirmExit() && mounted) {
-                navigator.pop();
-              }
-            },
-          ),
-          title: Text(
-            'Câu ${_currentIndex + 1}/${_questions.length}',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-          ),
-          centerTitle: true,
-          actions: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFECACA)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.timer, size: 16, color: Color(0xFFEF4444)),
-                  const SizedBox(width: 4),
-                  Text(
-                    _formatTime(_remainingSeconds),
-                    style: const TextStyle(
-                      color: Color(0xFFEF4444),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(4),
-            child: LinearProgressIndicator(
-              value: progress,
-              backgroundColor: const Color(0xFFE2E8F0),
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
-            ),
-          ),
-        ),
-        body: Stack(
+        backgroundColor: bgLight,
+        body: Column(
           children: [
-            PageView.builder(
-              controller: _pageController,
-              itemCount: _questions.length,
-              onPageChanged: (index) => setState(() => _currentIndex = index),
-              itemBuilder: (context, qIndex) {
-                final question = _questions[qIndex];
-                final answers = question.danhSachDapAn;
-                final selectedSet = _selectedAnswers[question.id] ?? {};
+            _buildHeader(topPadding),
+            Expanded(
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    controller: _pageController,
+                    itemCount: _questions.length,
+                    onPageChanged: (index) =>
+                        setState(() => _currentIndex = index),
+                    itemBuilder: (context, qIndex) {
+                      final question = _questions[qIndex];
+                      final answers = question.danhSachDapAn;
+                      final selectedSet = _selectedAnswers[question.id] ?? {};
 
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Câu ${qIndex + 1}: ${question.noiDung}',
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF1E293B),
-                                height: 1.4,
-                              ),
-                            ),
-                            if (question.hinhAnhUrl != null &&
-                                question.hinhAnhUrl!.trim().isNotEmpty) ...[
-                              const SizedBox(height: 14),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.network(
-                                  question.hinhAnhUrl!,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) =>
-                                      const SizedBox.shrink(),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      ...List.generate(answers.length, (optIndex) {
-                        final answer = answers[optIndex];
-                        final isSelected = selectedSet.contains(answer.id);
-                        final label = optIndex < _optionLabels.length
-                            ? _optionLabels[optIndex]
-                            : '${optIndex + 1}';
-
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedAnswers[question.id] = {answer.id};
-                            });
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFEEF2FF)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFF4F46E5)
-                                    : const Color(0xFFE2E8F0),
-                                width: isSelected ? 2 : 1,
-                              ),
-                            ),
-                            child: Row(
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                // Thẻ câu hỏi
                                 Container(
-                                  width: 34,
-                                  height: 34,
-                                  alignment: Alignment.center,
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(20),
                                   decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isSelected
-                                        ? const Color(0xFF4F46E5)
-                                        : const Color(0xFFF1F5F9),
-                                  ),
-                                  child: Text(
-                                    label,
-                                    style: TextStyle(
-                                      color: isSelected
-                                          ? Colors.white
-                                          : const Color(0xFF475569),
-                                      fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4E7F5),
+                                      width: 1.1,
                                     ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: primaryPurple.withValues(
+                                          alpha: 0.045,
+                                        ),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFEEF2FF),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              'Câu #${qIndex + 1}',
+                                              style: const TextStyle(
+                                                color: primaryPurple,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            question.loaiCauHoi?.tenLoai ??
+                                                'Trắc nghiệm một đáp án',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: mutedText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        question.noiDung,
+                                        style: const TextStyle(
+                                          fontSize: 16.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: darkText,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                      if (question.hinhAnhUrl != null &&
+                                          question.hinhAnhUrl!
+                                              .trim()
+                                              .isNotEmpty) ...[
+                                        const SizedBox(height: 14),
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Container(
+                                            width: double.infinity,
+                                            color: bgLight,
+                                            child: Image.network(
+                                              question.hinhAnhUrl!,
+                                              height: 190,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, _, _) =>
+                                                  const SizedBox.shrink(),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    answer.noiDung,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                      color: const Color(0xFF1E293B),
+                                const SizedBox(height: 16),
+
+                                // Danh sách đáp án
+                                ...List.generate(answers.length, (optIndex) {
+                                  final answer = answers[optIndex];
+                                  final isSelected =
+                                      selectedSet.contains(answer.id);
+                                  final label = optIndex < _optionLabels.length
+                                      ? _optionLabels[optIndex]
+                                      : '${optIndex + 1}';
+
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedAnswers[question.id] = {
+                                            answer.id
+                                          };
+                                        });
+                                      },
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 160),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 15,
+                                          vertical: 14,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? const Color(0xFFEEF2FF)
+                                              : Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? primaryPurple
+                                                : const Color(0xFFE4E7F5),
+                                            width: isSelected ? 1.8 : 1.1,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: primaryPurple.withValues(
+                                                alpha: 0.03,
+                                              ),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: isSelected
+                                                    ? primaryPurple
+                                                    : const Color(0xFFF1F4FC),
+                                              ),
+                                              child: Text(
+                                                label,
+                                                style: TextStyle(
+                                                  color: isSelected
+                                                      ? Colors.white
+                                                      : primaryPurple,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Text(
+                                                answer.noiDung,
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w600,
+                                                  color: darkText,
+                                                  height: 1.35,
+                                                ),
+                                              ),
+                                            ),
+                                            if (isSelected) ...[
+                                              const SizedBox(width: 8),
+                                              const Icon(
+                                                Icons.check_circle_rounded,
+                                                color: primaryPurple,
+                                                size: 21,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                }),
                               ],
                             ),
                           ),
-                        );
-                      }),
-                    ],
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            if (_isSubmitting)
-              Container(
-                color: Colors.black26,
-                child: const Center(child: CircularProgressIndicator()),
+                  if (_isSubmitting)
+                    Container(
+                      color: Colors.black26,
+                      child: const Center(
+                        child: CircularProgressIndicator(color: primaryPurple),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
         bottomNavigationBar: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: Colors.white,
+            border: const Border(
+              top: BorderSide(color: Color(0xFFE4E7F5)),
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
+                color: primaryPurple.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, -3),
               ),
             ],
           ),
           child: SafeArea(
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: darkText,
+                          side: const BorderSide(color: Color(0xFFD5DCF2)),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: _currentIndex > 0
+                            ? () => _pageController.previousPage(
+                                  duration: const Duration(milliseconds: 250),
+                                  curve: Curves.easeInOut,
+                                )
+                            : null,
+                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                        label: const Text(
+                          'Câu trước',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
-                    onPressed: _currentIndex > 0
-                        ? () => _pageController.previousPage(
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeInOut,
-                            )
-                        : null,
-                    child: const Text('Câu trước'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton.filledTonal(
-                  onPressed: _showQuestionGrid,
-                  icon: const Icon(Icons.grid_view_rounded),
-                  tooltip: 'Danh sách câu',
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _currentIndex == _questions.length - 1
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFF4F46E5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    const SizedBox(width: 12),
+                    InkWell(
+                      onTap: _showQuestionGrid,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFD5DCF2)),
+                        ),
+                        child: const Icon(
+                          Icons.grid_view_rounded,
+                          color: primaryPurple,
+                          size: 22,
+                        ),
                       ),
                     ),
-                    onPressed: _isSubmitting
-                        ? null
-                        : () {
-                            if (_currentIndex < _questions.length - 1) {
-                              _pageController.nextPage(
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeInOut,
-                              );
-                            } else {
-                              _confirmSubmit();
-                            }
-                          },
-                    child: Text(
-                      _currentIndex == _questions.length - 1
-                          ? 'Nộp bài'
-                          : 'Câu tiếp',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isLastQuestion
+                              ? const Color(0xFF16A34A)
+                              : primaryPurple,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () {
+                                if (!isLastQuestion) {
+                                  _pageController.nextPage(
+                                    duration: const Duration(milliseconds: 250),
+                                    curve: Curves.easeInOut,
+                                  );
+                                } else {
+                                  _confirmSubmit();
+                                }
+                              },
+                        icon: Icon(
+                          isLastQuestion
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          isLastQuestion ? 'Nộp bài' : 'Câu tiếp',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

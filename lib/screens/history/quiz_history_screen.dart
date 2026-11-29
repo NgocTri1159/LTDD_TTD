@@ -1,9 +1,11 @@
 import 'dart:core';
 import 'dart:core' as core;
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../models/quiz_attempt_model.dart';
+import '../../services/quiz_service.dart';
+import 'quiz_attempt_detail_screen.dart';
 
 class QuizHistoryScreen extends StatefulWidget {
   final bool showBackButton;
@@ -25,13 +27,11 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
   static const Color darkText = Color(0xFF1E1E2C);
   static const Color mutedText = Color(0xFF6B708D);
 
-  final SupabaseClient _supabase = Supabase.instance.client;
   final TextEditingController _searchController = TextEditingController();
 
-  core.List<core.Map<core.String, dynamic>> _historyList = [];
+  core.List<QuizAttemptModel> _historyList = [];
   bool _isLoading = true;
   bool _showSearchBar = false;
-  bool _missingTable = false;
   core.String? _errorMessage;
   core.String _searchQuery = '';
   core.String _selectedFilter = 'all'; // all | passed | failed
@@ -53,196 +53,55 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _missingTable = false;
     });
 
     try {
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-      final email = firebaseUser?.email?.trim() ?? '';
-      final uid = firebaseUser?.uid ?? '';
-
-      if (email.isEmpty && uid.isEmpty) {
-        setState(() {
-          _historyList = [];
-          _isLoading = false;
-        });
-        return;
-      }
-
-      // 1. Lấy userId từ bảng nguoi_dung
-      core.String? userId;
-      if (email.isNotEmpty) {
-        final userRow = await _supabase
-            .from('nguoi_dung')
-            .select('id')
-            .ilike('email', email)
-            .maybeSingle();
-        userId = userRow?['id']?.toString();
-      }
-      if ((userId == null || userId.isEmpty) && uid.isNotEmpty) {
-        final userRow = await _supabase
-            .from('nguoi_dung')
-            .select('id')
-            .eq('firebase_uid', uid)
-            .maybeSingle();
-        userId = userRow?['id']?.toString();
-      }
-
-      // 2. Tự động dò tên bảng lưu lịch sử làm bài trong Supabase
-      const candidateTables = [
-        'lich_su_lam_bai',
-        'ket_qua_lam_bai',
-        'lich_su_thi',
-        'bai_lam',
-        'ket_qua_thi',
-        'lich_su_choi',
-      ];
-
-      core.List<core.Map<core.String, dynamic>>? fetchedRows;
-      bool foundAnyTable = false;
-
-      for (final tableName in candidateTables) {
-        try {
-          // Kiểm tra bảng có tồn tại không và lấy dữ liệu
-          final raw = await _supabase.from(tableName).select('*').limit(100);
-          foundAnyTable = true;
-
-          final allRows = (raw as core.List)
-              .map((e) => core.Map<core.String, dynamic>.from(e as core.Map))
-              .toList();
-
-          // Lọc theo user hiện tại (hỗ trợ nhiều kiểu đặt tên cột user)
-          fetchedRows = allRows.where((row) {
-            final rowUserId = (row['nguoi_dung_id'] ??
-                    row['user_id'] ??
-                    row['id_nguoi_dung'] ??
-                    '')
-                .toString();
-            final rowEmail = (row['email'] ?? row['nguoi_dung_email'] ?? '')
-                .toString()
-                .toLowerCase();
-            final rowUid = (row['firebase_uid'] ?? '').toString();
-
-            if (userId != null && userId.isNotEmpty && rowUserId == userId) {
-              return true;
-            }
-            if (email.isNotEmpty && rowEmail == email.toLowerCase()) {
-              return true;
-            }
-            if (uid.isNotEmpty && rowUid == uid) {
-              return true;
-            }
-            return false;
-          }).toList();
-
-          // Sắp xếp mới nhất lên đầu
-          fetchedRows.sort((a, b) {
-            final da = core.DateTime.tryParse(
-                  (a['ngay_lam'] ?? a['ngay_tao'] ?? a['created_at'] ?? '')
-                      .toString(),
-                ) ??
-                core.DateTime.fromMillisecondsSinceEpoch(0);
-            final db = core.DateTime.tryParse(
-                  (b['ngay_lam'] ?? b['ngay_tao'] ?? b['created_at'] ?? '')
-                      .toString(),
-                ) ??
-                core.DateTime.fromMillisecondsSinceEpoch(0);
-            return db.compareTo(da);
-          });
-
-          break;
-        } on PostgrestException catch (pe) {
-          // PGRST205 = không tìm thấy bảng -> thử tên bảng tiếp theo
-          if (pe.code == 'PGRST205') continue;
-          rethrow;
-        }
-      }
-
+      final attempts = await QuizService.getUserAttempts(limit: 100);
       if (!mounted) return;
 
-      if (!foundAnyTable) {
-        setState(() {
-          _historyList = [];
-          _missingTable = true;
-          _isLoading = false;
-        });
-        return;
-      }
-
       setState(() {
-        _historyList = fetchedRows ?? [];
+        _historyList = attempts;
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Không thể tải dữ liệu lịch sử. Vui lòng thử lại.';
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
     }
   }
 
-  core.String _getQuizTitle(core.Map<core.String, dynamic> item) {
-    final nested = item['bo_cau_hoi'] ?? item['de_thi'];
-    if (nested is core.Map && nested['tieu_de'] != null) {
-      return nested['tieu_de'].toString();
+  core.String _getQuizTitle(QuizAttemptModel item) {
+    final title = item.tenDeThi?.trim() ?? '';
+    return title.isNotEmpty ? title : 'Bài kiểm tra trắc nghiệm';
+  }
+
+  core.String _getTopic(QuizAttemptModel item) {
+    final subject = item.tenMonHoc?.trim() ?? '';
+    if (subject.isNotEmpty) return subject;
+    final mode = item.tenCheDoChoi?.trim() ?? '';
+    if (mode.isNotEmpty) return mode;
+    return 'Luyện tập';
+  }
+
+  bool _isPassed(QuizAttemptModel item) {
+    if (item.tongSoCau > 0) {
+      return item.tyLeChinhXac >= 50.0;
     }
-    return (item['tieu_de'] ??
-            item['ten_bo_de'] ??
-            item['ten_de'] ??
-            'Bài kiểm tra trắc nghiệm')
-        .toString();
+    return item.tongDiem >= 5.0;
   }
 
-  core.String _getTopic(core.Map<core.String, dynamic> item) {
-    final nested = item['bo_cau_hoi'] ?? item['de_thi'];
-    if (nested is core.Map && nested['chu_de'] != null) {
-      return nested['chu_de'].toString();
+  core.String _formatScore(core.double score) {
+    if (score == score.roundToDouble()) {
+      return score.toInt().toString();
     }
-    return (item['chu_de'] ?? item['mon_hoc'] ?? item['che_do'] ?? 'Luyện tập')
-        .toString();
+    return score.toStringAsFixed(1);
   }
 
-  core.int _getCorrectCount(core.Map<core.String, dynamic> item) {
-    return core.int.tryParse(
-          (item['so_cau_dung'] ?? item['cau_dung'] ?? item['correct'] ?? 0)
-              .toString(),
-        ) ??
-        0;
-  }
-
-  core.int _getTotalCount(core.Map<core.String, dynamic> item) {
-    final total = core.int.tryParse(
-          (item['tong_so_cau'] ?? item['tong_cau'] ?? item['total'] ?? 0)
-              .toString(),
-        ) ??
-        0;
-    return total > 0 ? total : 1;
-  }
-
-  core.double _getScore(core.Map<core.String, dynamic> item) {
-    final rawScore = item['diem_so'] ?? item['diem'] ?? item['score'];
-    if (rawScore != null) {
-      final parsed = core.double.tryParse(rawScore.toString());
-      if (parsed != null) return parsed;
-    }
-    final correct = _getCorrectCount(item);
-    final total = _getTotalCount(item);
-    return (correct / total) * 10;
-  }
-
-  core.String _formatDuration(dynamic rawSeconds) {
-    final sec = core.int.tryParse((rawSeconds ?? 0).toString()) ?? 0;
-    if (sec <= 0) return '--:--';
-    final m = (sec ~/ 60).toString().padLeft(2, '0');
-    final s = (sec % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  core.String _formatDateTime(dynamic rawDate) {
+  core.String _formatDateTime(DateTime? rawDate) {
     if (rawDate == null) return 'Vừa xong';
-    final dt = core.DateTime.tryParse(rawDate.toString())?.toLocal();
-    if (dt == null) return rawDate.toString();
+    final dt = rawDate.toLocal();
     final d = dt.day.toString().padLeft(2, '0');
     final mo = dt.month.toString().padLeft(2, '0');
     final h = dt.hour.toString().padLeft(2, '0');
@@ -250,11 +109,11 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
     return '$d/$mo/${dt.year} • $h:$mi';
   }
 
-  core.List<core.Map<core.String, dynamic>> get _filteredHistory {
+  core.List<QuizAttemptModel> get _filteredHistory {
     return _historyList.where((item) {
-      final score = _getScore(item);
-      if (_selectedFilter == 'passed' && score < 5.0) return false;
-      if (_selectedFilter == 'failed' && score >= 5.0) return false;
+      final passed = _isPassed(item);
+      if (_selectedFilter == 'passed' && !passed) return false;
+      if (_selectedFilter == 'failed' && passed) return false;
 
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.trim().toLowerCase();
@@ -270,193 +129,13 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
     if (_historyList.isEmpty) return 0;
     core.double sum = 0;
     for (final item in _historyList) {
-      sum += _getScore(item);
+      sum += item.tongDiem;
     }
     return sum / _historyList.length;
   }
 
   core.int get _passedCount {
-    return _historyList.where((item) => _getScore(item) >= 5.0).length;
-  }
-
-  void _showDetailBottomSheet(core.Map<core.String, dynamic> item) {
-    final title = _getQuizTitle(item);
-    final topic = _getTopic(item);
-    final score = _getScore(item);
-    final correct = _getCorrectCount(item);
-    final total = _getTotalCount(item);
-    final wrong = (total - correct).clamp(0, total);
-    final duration = _formatDuration(
-      item['thoi_gian_lam'] ?? item['thoi_gian'] ?? item['duration'],
-    );
-    final dateText = _formatDateTime(
-      item['ngay_lam'] ?? item['ngay_tao'] ?? item['created_at'],
-    );
-    final isPassed = score >= 5.0;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD6DAEE),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cardLavender,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    topic,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: primaryPurple,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isPassed
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFFEE2E2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isPassed ? 'Đạt yêu cầu' : 'Cần cố gắng',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: isPassed
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFFDC2626),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: darkText,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Hoàn thành lúc: $dateText',
-              style: const TextStyle(fontSize: 12.5, color: mutedText),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: bgLight,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE4E7F7)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildDetailMetric(
-                    'Điểm số',
-                    '${score.toStringAsFixed(1)}/10',
-                    primaryPurple,
-                  ),
-                  _buildDetailMetric(
-                    'Câu đúng',
-                    '$correct/$total',
-                    const Color(0xFF16A34A),
-                  ),
-                  _buildDetailMetric(
-                    'Câu sai',
-                    '$wrong',
-                    const Color(0xFFDC2626),
-                  ),
-                  _buildDetailMetric(
-                    'Thời gian',
-                    duration,
-                    const Color(0xFFD97706),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryPurple,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  'Đóng',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDetailMetric(core.String label, core.String value, Color color) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: mutedText,
-          ),
-        ),
-      ],
-    );
+    return _historyList.where(_isPassed).length;
   }
 
   Widget _buildSummaryItem({
@@ -512,19 +191,15 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
     );
   }
 
-  Widget _buildHistoryCard(core.Map<core.String, dynamic> item) {
+  Widget _buildHistoryCard(QuizAttemptModel item) {
     final title = _getQuizTitle(item);
     final topic = _getTopic(item);
-    final score = _getScore(item);
-    final correct = _getCorrectCount(item);
-    final total = _getTotalCount(item);
-    final duration = _formatDuration(
-      item['thoi_gian_lam'] ?? item['thoi_gian'] ?? item['duration'],
-    );
-    final dateText = _formatDateTime(
-      item['ngay_lam'] ?? item['ngay_tao'] ?? item['created_at'],
-    );
-    final isPassed = score >= 5.0;
+    final correct = item.soCauDung;
+    final total = item.tongSoCau;
+    final duration =
+        item.thoiGianLamBaiGiay > 0 ? item.formattedTimeSpent : '--:--';
+    final dateText = _formatDateTime(item.ketThucLuc ?? item.batDauLuc);
+    final isPassed = _isPassed(item);
     final scoreColor =
         isPassed ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
 
@@ -547,14 +222,22 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => _showDetailBottomSheet(item),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => QuizAttemptDetailScreen(attempt: item),
+              ),
+            );
+          },
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
                 Container(
-                  width: 54,
+                  width: 58,
                   height: 54,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     color: isPassed
                         ? const Color(0xFFECFDF5)
@@ -569,12 +252,15 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        score.toStringAsFixed(1),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: scoreColor,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _formatScore(item.tongDiem),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: scoreColor,
+                          ),
                         ),
                       ),
                       Text(
@@ -734,11 +420,9 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _missingTable
-                      ? 'Hệ thống chưa ghi nhận dữ liệu lịch sử làm bài. Hãy thử hoàn thành một bài kiểm tra ở Trang chủ nhé!'
-                      : (_historyList.isEmpty
-                          ? 'Hoàn thành các bộ đề ở Trang chủ để lưu điểm số và theo dõi tiến độ học tập tại đây.'
-                          : 'Thử đổi từ khóa tìm kiếm hoặc chọn bộ lọc "Tất cả".'),
+                  _historyList.isEmpty
+                      ? 'Hoàn thành các bộ đề ở Trang chủ để lưu điểm số và theo dõi tiến độ học tập tại đây.'
+                      : 'Thử đổi từ khóa tìm kiếm hoặc chọn bộ lọc "Tất cả".',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13,
@@ -786,7 +470,6 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
       backgroundColor: bgLight,
       body: Column(
         children: [
-          // 1. Header tím gọn gàng (không nút quay lại thừa khi nằm trong tab)
           Container(
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(16, topPadding + 12, 16, 18),
@@ -912,8 +595,6 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
               ),
             ),
           ),
-
-          // 2. Thẻ thống kê tổng quan dạng card trắng thanh thoát
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
@@ -954,7 +635,7 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                         icon: Icons.star_rounded,
                         iconBg: const Color(0xFFFFF8E1),
                         iconColor: const Color(0xFFF59E0B),
-                        value: _averageScore.toStringAsFixed(1),
+                        value: _formatScore(_averageScore),
                         label: 'Điểm TB',
                       ),
                       Container(
@@ -967,7 +648,7 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                         iconBg: const Color(0xFFDCFCE7),
                         iconColor: const Color(0xFF16A34A),
                         value: '$_passedCount bài',
-                        label: 'Đạt (>=5đ)',
+                        label: 'Số bài đạt',
                       ),
                     ],
                   ),
@@ -975,8 +656,6 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
               ),
             ),
           ),
-
-          // 3. Thanh bộ lọc gọn gàng
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
@@ -988,7 +667,7 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                       spacing: 8,
                       children: [
                         {'key': 'all', 'label': 'Tất cả'},
-                        {'key': 'passed', 'label': 'Đạt (>= 5đ)'},
+                        {'key': 'passed', 'label': 'Đạt (>= 50%)'},
                         {'key': 'failed', 'label': 'Chưa đạt'},
                       ].map((item) {
                         final key = item['key']!;
@@ -1036,8 +715,6 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
               ),
             ),
           ),
-
-          // 4. Danh sách bài làm hoặc trạng thái trống
           Expanded(
             child: _isLoading
                 ? const Center(

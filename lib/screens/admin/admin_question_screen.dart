@@ -42,23 +42,28 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
     super.dispose();
   }
 
+  // Chỉ tải lại từ server khi đổi môn học, thêm mới hoặc bấm Refresh
   void _loadQuestions() {
     _questionsFuture = AdminService.getQuestionBank(
       subjectId: _selectedSubjectId,
-      difficulty: _selectedDifficulty,
     );
   }
 
-  void _applyFilters() {
+  void _reloadFromServer() {
     setState(_loadQuestions);
   }
 
   void _resetFilters() {
+    final needReloadSubject = _selectedSubjectId != null;
     _searchController.clear();
-    _searchQuery = '';
-    _selectedSubjectId = null;
-    _selectedDifficulty = null;
-    _applyFilters();
+    setState(() {
+      _searchQuery = '';
+      _selectedDifficulty = null;
+      if (needReloadSubject) {
+        _selectedSubjectId = null;
+        _loadQuestions();
+      }
+    });
   }
 
   bool get _hasActiveFilters =>
@@ -75,7 +80,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
     );
 
     if (result == true && mounted) {
-      _applyFilters();
+      _reloadFromServer();
     }
   }
 
@@ -88,8 +93,19 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
     await Future.wait([_subjectsFuture, _questionsFuture]);
   }
 
+  String _normalizeDifficulty(String raw) {
+    final val = raw.trim().toLowerCase();
+    if (val == 'de' || val == 'dễ' || val == 'easy') {
+      return 'de';
+    }
+    if (val == 'kho' || val == 'khó' || val == 'hard') {
+      return 'kho';
+    }
+    return 'trung_binh';
+  }
+
   String _difficultyLabel(String value) {
-    switch (value) {
+    switch (_normalizeDifficulty(value)) {
       case 'de':
         return 'Dễ';
       case 'kho':
@@ -100,7 +116,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
   }
 
   Color _difficultyColor(String value) {
-    switch (value) {
+    switch (_normalizeDifficulty(value)) {
       case 'de':
         return const Color(0xFF16A34A);
       case 'kho':
@@ -111,7 +127,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
   }
 
   IconData _difficultyIcon(String value) {
-    switch (value) {
+    switch (_normalizeDifficulty(value)) {
       case 'de':
         return Icons.sentiment_satisfied_alt_rounded;
       case 'kho':
@@ -121,16 +137,25 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
     }
   }
 
-  List<QuestionModel> _filterByKeyword(List<QuestionModel> questions) {
+  // Lọc tức thì trên danh sách đã tải về theo cả độ khó và từ khóa
+  List<QuestionModel> _filterQuestions(List<QuestionModel> questions) {
     final keyword = _searchQuery.trim().toLowerCase();
-    if (keyword.isEmpty) return questions;
 
     return questions.where((q) {
-      final contentMatch = q.noiDung.toLowerCase().contains(keyword);
-      final answerMatch = q.danhSachDapAn.any(
-        (a) => a.noiDung.toLowerCase().contains(keyword),
-      );
-      return contentMatch || answerMatch;
+      if (_selectedDifficulty != null &&
+          _normalizeDifficulty(q.mucDo) != _selectedDifficulty) {
+        return false;
+      }
+
+      if (keyword.isNotEmpty) {
+        final contentMatch = q.noiDung.toLowerCase().contains(keyword);
+        final answerMatch = q.danhSachDapAn.any(
+          (a) => a.noiDung.toLowerCase().contains(keyword),
+        );
+        if (!contentMatch && !answerMatch) return false;
+      }
+
+      return true;
     }).toList();
   }
 
@@ -281,8 +306,8 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
             padding: const EdgeInsets.only(right: 8),
             child: InkWell(
               onTap: () {
-                _selectedDifficulty = value;
-                _applyFilters();
+                // Chỉ cập nhật UI cục bộ, không gọi lại API gây xoay màn hình
+                setState(() => _selectedDifficulty = value);
               },
               borderRadius: BorderRadius.circular(10),
               child: AnimatedContainer(
@@ -429,7 +454,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                 ],
                 onChanged: (value) {
                   _selectedSubjectId = value;
-                  _applyFilters();
+                  _reloadFromServer();
                 },
               );
             },
@@ -650,95 +675,99 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
             if (question.danhSachDapAn.isNotEmpty) ...[
               const SizedBox(height: 10),
               const Divider(height: 1, color: Color(0xFFECEFF9)),
-              Theme(
-                data: Theme.of(context).copyWith(
-                  dividerColor: Colors.transparent,
-                ),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 4),
-                  iconColor: primaryPurple,
-                  collapsedIconColor: primaryPurple,
-                  title: const Text(
-                    'Xem chi tiết các đáp án',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: primaryPurple,
-                    ),
+              Material(
+                type: MaterialType.transparency,
+                child: Theme(
+                  data: Theme.of(context).copyWith(
+                    dividerColor: Colors.transparent,
                   ),
-                  children: List.generate(question.danhSachDapAn.length, (i) {
-                    final answer = question.danhSachDapAn[i];
-                    final label = i < optionLabels.length
-                        ? optionLabels[i]
-                        : '${i + 1}';
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
+                    iconColor: primaryPurple,
+                    collapsedIconColor: primaryPurple,
+                    title: const Text(
+                      'Xem chi tiết các đáp án',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: primaryPurple,
+                      ),
+                    ),
+                    children: List.generate(question.danhSachDapAn.length, (i) {
+                      final answer = question.danhSachDapAn[i];
+                      final label = i < optionLabels.length
+                          ? optionLabels[i]
+                          : '${i + 1}';
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: answer.laDung
-                            ? const Color(0xFFECFDF5)
-                            : const Color(0xFFF8F9FD),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: answer.laDung
-                              ? const Color(0xFF6EE7B7)
-                              : const Color(0xFFE4E7F5),
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: answer.laDung
-                                  ? const Color(0xFF16A34A)
-                                  : Colors.white,
-                              border: answer.laDung
-                                  ? null
-                                  : Border.all(
-                                      color: const Color(0xFFD8DDF0),
-                                    ),
-                            ),
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: answer.laDung ? Colors.white : mutedText,
+                        decoration: BoxDecoration(
+                          color: answer.laDung
+                              ? const Color(0xFFECFDF5)
+                              : const Color(0xFFF8F9FD),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: answer.laDung
+                                ? const Color(0xFF6EE7B7)
+                                : const Color(0xFFE4E7F5),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: answer.laDung
+                                    ? const Color(0xFF16A34A)
+                                    : Colors.white,
+                                border: answer.laDung
+                                    ? null
+                                    : Border.all(
+                                        color: const Color(0xFFD8DDF0),
+                                      ),
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      answer.laDung ? Colors.white : mutedText,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              answer.noiDung,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: answer.laDung
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: darkText,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                answer.noiDung,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: answer.laDung
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: darkText,
+                                ),
                               ),
                             ),
-                          ),
-                          if (answer.laDung)
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              color: Color(0xFF16A34A),
-                              size: 20,
-                            ),
-                        ],
-                      ),
-                    );
-                  }),
+                            if (answer.laDung)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: Color(0xFF16A34A),
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ],
@@ -837,7 +866,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                             ),
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
-                              onPressed: _applyFilters,
+                              onPressed: _reloadFromServer,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: primaryPurple,
                                 foregroundColor: Colors.white,
@@ -856,7 +885,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                 }
 
                 final allQuestions = snapshot.data ?? [];
-                final questions = _filterByKeyword(allQuestions);
+                final questions = _filterQuestions(allQuestions);
 
                 return RefreshIndicator(
                   onRefresh: _refresh,

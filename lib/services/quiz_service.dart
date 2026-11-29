@@ -362,7 +362,7 @@ class QuizService {
           .single();
       final String loaiCauHoiId = questionType['id'].toString();
 
-      // 2. Tạo bản ghi trong bảng de_thi
+      // 2. Tạo bản ghi trong bảng de_thi (công khai và đã xuất bản)
       final examRes = await _supabase
           .from('de_thi')
           .insert({
@@ -370,6 +370,8 @@ class QuizService {
             'mo_ta': moTa,
             'mon_hoc_id': resolvedMonHocId,
             'nguoi_tao_id': uid,
+            'cong_khai': true,
+            'trang_thai': 'da_xuat_ban',
           })
           .select('id')
           .single();
