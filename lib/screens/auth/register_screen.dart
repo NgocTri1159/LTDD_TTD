@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/auth_controller.dart';
 
-class RegisterView extends StatefulWidget {
-  const RegisterView({super.key});
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
 
   @override
-  State<RegisterView> createState() => _RegisterViewState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterViewState extends State<RegisterView> {
+class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();

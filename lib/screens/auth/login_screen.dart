@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/auth_controller.dart';
-import '../../screens/setting/change_password_screen.dart';
-import 'register_view.dart';
+import '../setting/change_password_screen.dart';
+import 'register_screen.dart';
 
-class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
 
   @override
-  State<LoginView> createState() => _LoginViewState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginViewState extends State<LoginView> {
+class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -573,7 +573,7 @@ class _LoginViewState extends State<LoginView> {
                                                 context,
                                                 MaterialPageRoute(
                                                   builder: (_) =>
-                                                      const RegisterView(),
+                                                      const RegisterScreen(),
                                                 ),
                                               );
                                             },

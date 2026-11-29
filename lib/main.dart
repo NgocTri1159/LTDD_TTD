@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_core/firebase_core.dart';
@@ -6,8 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
-import 'views/auth/login_view.dart';
-import 'views/auth/verification_view.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/auth/verification_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/admin/admin_screen.dart';
 import 'services/auth_service.dart';
@@ -153,7 +152,7 @@ class AuthGate extends StatelessWidget {
 
         // Chưa đăng nhập
         if (user == null) {
-          return const LoginView();
+          return const LoginScreen();
         }
 
         // Đã đăng nhập
@@ -347,7 +346,7 @@ class _AuthenticatedUserGateState extends State<AuthenticatedUserGate>
   Widget build(BuildContext context) {
     // Chưa xác minh email
     if (!widget.user.emailVerified) {
-      return const VerificationView();
+      return const VerificationScreen();
     }
 
     return FutureBuilder<String>(

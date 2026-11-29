@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/auth_controller.dart';
 
 /// View dùng để xác minh email sau khi đăng ký tài khoản.
-class VerificationView extends StatefulWidget {
-  const VerificationView({super.key});
+class VerificationScreen extends StatefulWidget {
+  const VerificationScreen({super.key});
 
   @override
-  State<VerificationView> createState() => _VerificationViewState();
+  State<VerificationScreen> createState() => _VerificationScreenState();
 }
 
-class _VerificationViewState extends State<VerificationView> {
+class _VerificationScreenState extends State<VerificationScreen> {
   final AuthController _authController = AuthController();
 
   static const Color primaryPurple = Color(0xFF565CEB);
