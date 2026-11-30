@@ -77,24 +77,9 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     'Có lỗi chính tả',
   ];
 
-  double _averageRating = 4.8;
-  int _totalReviews = 24;
-  core.List<QuizReviewItem> _reviews = [
-    const QuizReviewItem(
-      userName: 'Minh Anh',
-      stars: 5,
-      comment: 'Bộ đề bám sát kiến thức trọng tâm, làm xong ôn tập rất hiệu quả.',
-      tags: ['Câu hỏi sát thực tế', 'Độ khó hợp lý'],
-      createdAt: '2 giờ trước',
-    ),
-    const QuizReviewItem(
-      userName: 'Hoàng Nam',
-      stars: 4,
-      comment: 'Câu hỏi hay, nhưng một vài câu phần cuối hơi dài.',
-      tags: ['Nội dung chính xác'],
-      createdAt: '1 ngày trước',
-    ),
-  ];
+  double _averageRating = 0.0;
+  int _totalReviews = 0;
+  core.List<QuizReviewItem> _reviews = [];
 
   @override
   void initState() {
@@ -124,7 +109,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     }
   }
 
-Future<void> _fetchReviews() async {
+  Future<void> _fetchReviews() async {
     try {
       final response = await BackendService.get(
         '/api/quiz/${widget.quizId}/reviews',
@@ -145,14 +130,14 @@ Future<void> _fetchReviews() async {
 
           setState(() {
             _averageRating =
-                (decoded['averageRating'] as num?)?.toDouble() ?? _averageRating;
-            _totalReviews = (decoded['totalReviews'] as int?) ?? _totalReviews;
+                (decoded['averageRating'] as num?)?.toDouble() ?? 0.0;
+            _totalReviews = (decoded['totalReviews'] as int?) ?? 0;
             _reviews = loadedReviews;
           });
         }
       }
     } catch (_) {
-      // Giữ dữ liệu mặc định nếu chưa tải được từ server
+      // Giữ trạng thái hiện tại nếu mất kết nối
     } finally {
       if (mounted) setState(() => _isLoadingReviews = false);
     }
@@ -180,40 +165,26 @@ Future<void> _fetchReviews() async {
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception(data['message'] ?? 'Gửi đánh giá thất bại');
+        throw Exception(
+          data['message'] ?? 'Gửi đánh giá thất bại (${response.statusCode})',
+        );
       }
 
       if (!mounted) return;
-      _onReviewSubmittedSuccess(comment, tags);
-    } catch (_) {
+      _commentController.clear();
+      _selectedTags.clear();
+      await _fetchReviews();
       if (!mounted) return;
-      _onReviewSubmittedSuccess(comment, tags);
+      _showSnackBar('Cảm ơn bạn đã gửi đánh giá bộ đề!', isError: false);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar(
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
-  }
-
-  void _onReviewSubmittedSuccess(String comment, core.List<String> tags) {
-    setState(() {
-      _reviews.insert(
-        0,
-        QuizReviewItem(
-          userName: 'Bạn',
-          stars: _selectedStars,
-          comment:
-              comment.isEmpty ? 'Đã đánh giá $_selectedStars sao.' : comment,
-          tags: tags,
-          createdAt: 'Vừa xong',
-        ),
-      );
-      _averageRating =
-          ((_averageRating * _totalReviews) + _selectedStars) / (_totalReviews + 1);
-      _totalReviews += 1;
-      _commentController.clear();
-      _selectedTags.clear();
-    });
-
-    _showSnackBar('Cảm ơn bạn đã gửi đánh giá bộ đề!', isError: false);
   }
 
   void _showSnackBar(String message, {required bool isError}) {
@@ -585,6 +556,24 @@ Future<void> _fetchReviews() async {
             child: Padding(
               padding: EdgeInsets.all(20),
               child: CircularProgressIndicator(color: primaryPurple),
+            ),
+          )
+        else if (_reviews.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE9ECFA)),
+            ),
+            child: const Text(
+              'Chưa có đánh giá nào. Hãy là người đầu tiên nhận xét bộ đề này!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: Color(0xFF5D617A),
+              ),
             ),
           )
         else

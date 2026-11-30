@@ -1459,6 +1459,10 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         if (snapshot.hasError) {
+          final errorDetail = snapshot.error
+              .toString()
+              .replaceFirst('Exception: ', '');
+
           return Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -1467,17 +1471,32 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: const Color(0xFFE3E6FA)),
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Expanded(
-                  child: Text(
-                    'Không thể tải danh sách môn học',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFFE53935),
-                      fontWeight: FontWeight.w500,
-                    ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Không thể tải danh sách môn học',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: Color(0xFFE53935),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        errorDetail,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF5D617A),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: _loadSubjects,
                   icon: const Icon(Icons.refresh, size: 16),

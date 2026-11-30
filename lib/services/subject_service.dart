@@ -1,11 +1,12 @@
-
 import 'dart:convert';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/subject_model.dart';
 import 'backend_service.dart';
 
 class SubjectService {
   static const String _endpoint = '/api/subjects';
+  static final SupabaseClient _supabase = Supabase.instance.client;
 
   /// Kiểm tra phản hồi từ Backend.
   static Map<String, dynamic> _parseResponse(dynamic response) {
@@ -23,31 +24,41 @@ class SubjectService {
     return result;
   }
 
-  /// Lấy danh sách môn học.
-  /// User: chỉ nhận môn học đang hoạt động.
-  /// Admin: nhận tất cả môn học.
-  static Future<List<SubjectModel>> getAllSubjects() async {
-    final response = await BackendService.get(_endpoint);
-    final result = _parseResponse(response);
+  /// Lấy danh sách môn học trực tiếp từ Supabase (chỉ lấy môn đang hoạt động).
+  static Future<List<SubjectModel>> getAllSubjects({
+    bool includeInactive = false,
+  }) async {
+    var query = _supabase.from('mon_hoc').select(
+      'id, ten_mon, mo_ta, bieu_tuong, mau_sac, thu_tu_hien_thi, trang_thai, nguoi_tao_id, ngay_tao',
+    );
 
-    final data = result['data'] as List<dynamic>? ?? [];
+    if (!includeInactive) {
+      query = query.eq('trang_thai', true);
+    }
 
-    return data
+    final response = await query.order('thu_tu_hien_thi', ascending: true);
+
+    return (response as List<dynamic>)
         .map(
           (item) => SubjectModel.fromJson(
-            item as Map<String, dynamic>,
+            Map<String, dynamic>.from(item as Map),
           ),
         )
         .toList();
   }
 
-  /// Lấy chi tiết môn học theo ID.
+  /// Lấy chi tiết môn học theo ID trực tiếp từ Supabase.
   static Future<SubjectModel> getSubjectById(String id) async {
-    final response = await BackendService.get('$_endpoint/$id');
-    final result = _parseResponse(response);
+    final response = await _supabase
+        .from('mon_hoc')
+        .select(
+          'id, ten_mon, mo_ta, bieu_tuong, mau_sac, thu_tu_hien_thi, trang_thai, nguoi_tao_id, ngay_tao',
+        )
+        .eq('id', id)
+        .single();
 
     return SubjectModel.fromJson(
-      result['data'] as Map<String, dynamic>,
+      Map<String, dynamic>.from(response),
     );
   }
 

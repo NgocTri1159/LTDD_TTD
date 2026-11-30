@@ -1498,6 +1498,42 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
     return 'image/jpeg';
   }
 
+  /// Tự động lọc bỏ cột nếu DB báo lỗi thiếu cột (PGRST204 / 42703)
+  Future<core.List<dynamic>> _safeUpdateUser(
+    core.String id,
+    core.Map<core.String, dynamic> rawUpdates,
+  ) async {
+    final updates = core.Map<core.String, dynamic>.from(rawUpdates);
+
+    while (updates.isNotEmpty) {
+      try {
+        final res = await _supabase
+            .from('nguoi_dung')
+            .update(updates)
+            .eq('id', id)
+            .select();
+        return res as core.List<dynamic>;
+      } on PostgrestException catch (e) {
+        final msg = e.message;
+        final match = core.RegExp(
+          r"""['"]([^'"]+)['"]\s+column|column\s+['"]?([a-zA-Z0-9_]+)['"]?\s+does not exist""",
+          caseSensitive: false,
+        ).firstMatch(msg);
+        final missingCol = match?.group(1) ?? match?.group(2);
+
+        if ((e.code == 'PGRST204' || e.code == '42703') &&
+            missingCol != null &&
+            updates.containsKey(missingCol)) {
+          updates.remove(missingCol);
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    throw core.Exception('Không có cột dữ liệu hợp lệ để cập nhật trên bảng nguoi_dung.');
+  }
+
   Future<void> _pickAndUploadAvatar() async {
     if (_isUploadingAvatar) return;
 
@@ -1732,22 +1768,20 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
     setState(() => _isTogglingLock = true);
     try {
       final u = widget.user;
-      final updates = <core.String, dynamic>{
-        'trang_thai': nextLocked ? 'locked' : 'active',
-      };
+      final updates = <core.String, dynamic>{};
+
+      if (u.containsKey('trang_thai') || !u.containsKey('bi_khoa')) {
+        updates['trang_thai'] = nextLocked ? 'locked' : 'active';
+      }
       if (u.containsKey('bi_khoa')) {
         updates['bi_khoa'] = nextLocked;
       }
 
-      final res = await _supabase
-          .from('nguoi_dung')
-          .update(updates)
-          .eq('id', id)
-          .select();
+      final res = await _safeUpdateUser(id, updates);
 
-      if ((res as core.List).isEmpty) {
+      if (res.isEmpty) {
         throw core.Exception(
-          'Không thể cập nhật trạng thái khóa (kiểm tra quyền RLS UPDATE trên bảng nguoi_dung).',
+          'Supabase từ chối cập nhật (hãy tắt RLS hoặc mở quyền UPDATE trên bảng nguoi_dung).',
         );
       }
 
@@ -1766,6 +1800,15 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
           ),
           backgroundColor:
               nextLocked ? const Color(0xFFD97706) : const Color(0xFF2E9E5B),
+        ),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _isTogglingLock = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi Supabase (${e.code ?? ''}): ${e.message}'),
+          backgroundColor: Colors.red,
         ),
       );
     } catch (e) {
@@ -1801,61 +1844,53 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
       final u = widget.user;
       final updates = <core.String, dynamic>{};
 
-      if (u.containsKey('ho_ten')) {
-        updates['ho_ten'] = name;
-      } else if (u.containsKey('ten_hien_thi')) {
+      if (u.containsKey('ten_hien_thi') && !u.containsKey('ho_ten')) {
         updates['ten_hien_thi'] = name;
       } else {
         updates['ho_ten'] = name;
       }
 
-      if (u.containsKey('anh_dai_dien')) {
-        updates['anh_dai_dien'] = _avatarUrl;
-      } else if (u.containsKey('avatar_url')) {
+      if (u.containsKey('avatar_url') && !u.containsKey('anh_dai_dien')) {
         updates['avatar_url'] = _avatarUrl;
-      } else if (_avatarUrl.isNotEmpty) {
+      } else {
         updates['anh_dai_dien'] = _avatarUrl;
       }
 
-      if (u.containsKey('vai_tro')) {
-        updates['vai_tro'] = _selectedRole;
-      } else if (u.containsKey('role')) {
+      if (u.containsKey('role') && !u.containsKey('vai_tro')) {
         updates['role'] = _selectedRole;
+      } else {
+        updates['vai_tro'] = _selectedRole;
       }
 
       final parsedLevel = core.int.tryParse(_levelController.text.trim());
       if (parsedLevel != null) {
-        if (u.containsKey('cap_do')) {
-          updates['cap_do'] = parsedLevel;
-        } else if (u.containsKey('level')) {
+        if (u.containsKey('level') && !u.containsKey('cap_do')) {
           updates['level'] = parsedLevel;
+        } else {
+          updates['cap_do'] = parsedLevel;
         }
       }
 
-      if (u.containsKey('xep_hang')) {
-        updates['xep_hang'] = _selectedRank;
-      } else if (u.containsKey('rank')) {
+      if (u.containsKey('rank') && !u.containsKey('xep_hang')) {
         updates['rank'] = _selectedRank;
+      } else {
+        updates['xep_hang'] = _selectedRank;
       }
 
       final bioText = _bioController.text.trim();
-      if (u.containsKey('mo_ta')) {
-        updates['mo_ta'] = bioText;
-      } else if (u.containsKey('tieu_su')) {
+      if (u.containsKey('tieu_su') && !u.containsKey('mo_ta')) {
         updates['tieu_su'] = bioText;
-      } else if (u.containsKey('bio')) {
+      } else if (u.containsKey('bio') && !u.containsKey('mo_ta')) {
         updates['bio'] = bioText;
+      } else {
+        updates['mo_ta'] = bioText;
       }
 
-      final res = await _supabase
-          .from('nguoi_dung')
-          .update(updates)
-          .eq('id', id)
-          .select();
+      final res = await _safeUpdateUser(id, updates);
 
-      if ((res as core.List).isEmpty) {
+      if (res.isEmpty) {
         throw core.Exception(
-          'Không thể lưu thay đổi (kiểm tra quyền RLS UPDATE trên bảng nguoi_dung).',
+          'Supabase từ chối lưu (hãy tắt RLS hoặc mở quyền UPDATE trên bảng nguoi_dung).',
         );
       }
 
@@ -1867,6 +1902,15 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
         ),
       );
       Navigator.pop(context, true);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi Supabase (${e.code ?? ''}): ${e.message}'),
+          backgroundColor: Colors.red,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSaving = false);
@@ -1923,7 +1967,7 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
 
       if ((res as core.List).isEmpty) {
         throw core.Exception(
-          'Không thể xóa tài khoản (kiểm tra quyền RLS DELETE trên bảng nguoi_dung).',
+          'Supabase từ chối xóa (hãy tắt RLS hoặc mở quyền DELETE trên bảng nguoi_dung).',
         );
       }
 
@@ -1935,6 +1979,20 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
         ),
       );
       Navigator.pop(context, true);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _isDeleting = false);
+      final isFkError = e.code == '23503';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isFkError
+                ? 'Tài khoản này đang có dữ liệu bài làm/đề thi liên kết (lỗi khóa ngoại 23503). Hãy thêm ON DELETE CASCADE trên Supabase.'
+                : 'Lỗi Supabase (${e.code ?? ''}): ${e.message}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isDeleting = false);

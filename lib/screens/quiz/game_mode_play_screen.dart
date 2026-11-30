@@ -3,17 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/game_mode_engine.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
+import 'quiz_review_screen.dart';
 
 class GameModePlayScreen extends StatefulWidget {
   final GameModeType modeType;
   final List<QuestionModel> questions;
   final String? opponentName;
+  final String? quizId;
+  final String? quizTitle;
+  final String? subjectName;
 
   const GameModePlayScreen({
     super.key,
     required this.modeType,
     required this.questions,
     this.opponentName,
+    this.quizId,
+    this.quizTitle,
+    this.subjectName,
   });
 
   @override
@@ -160,6 +167,37 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
     }
   }
 
+  void _openQuizReview() {
+    final targetQuizId = (widget.quizId ?? '').trim();
+    if (targetQuizId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Không tìm thấy mã bộ đề để gửi đánh giá.'),
+          backgroundColor: const Color(0xFFE53935),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuizReviewScreen(
+          quizId: targetQuizId,
+          quizTitle: (widget.quizTitle ?? '').trim().isNotEmpty
+              ? widget.quizTitle!.trim()
+              : _engine.config.title,
+          subjectName: widget.subjectName,
+          totalQuestions: _engine.questions.length,
+        ),
+      ),
+    );
+  }
+
   void _showResultDialog() {
     final mode = _engine.config;
 
@@ -274,26 +312,50 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
           ],
         ),
         actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: mode.color,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: primaryPurple,
+                  side: const BorderSide(color: Color(0xFFC7D2FE), width: 1.5),
+                  backgroundColor: const Color(0xFFEEF2FF),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _openQuizReview,
+                icon: const Icon(
+                  Icons.star_rate_rounded,
+                  color: Color(0xFFF59E0B),
+                  size: 20,
+                ),
+                label: const Text(
+                  'Đánh giá bộ đề',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
                 ),
               ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pop(context);
-              },
-              child: const Text(
-                'Hoàn tất',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+              const SizedBox(height: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: mode.color,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
+                },
+                child: const Text(
+                  'Hoàn tất',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

@@ -238,6 +238,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => QuizResultScreen(
+            examId: widget.exam.id,
             examTitle: widget.exam.tieuDe,
             result: result,
             fallbackQuestions: _questions,

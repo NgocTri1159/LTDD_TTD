@@ -172,7 +172,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Fhasarid',
+          'QuizMaster',
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w900,

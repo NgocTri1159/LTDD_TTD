@@ -54,7 +54,7 @@ const verifyUserStatus = async (req, res, next) => {
 
     const { data: user, error } = await supabase
       .from('nguoi_dung')
-      .select('id, email, ho_ten, vai_tro, trang_thai')
+      .select('id, email, ho_ten, vai_tro, trang_thai, bi_khoa')
       .eq('id', req.auth.uid)
       .maybeSingle();
 
@@ -74,7 +74,11 @@ const verifyUserStatus = async (req, res, next) => {
       });
     }
 
-    if (user.trang_thai !== true) {
+    const statusStr = String(user.trang_thai ?? '').trim().toLowerCase();
+    const isActive = statusStr === 'active' || user.trang_thai === true;
+    const isLocked = user.bi_khoa === true;
+
+    if (!isActive || isLocked) {
       return res.status(403).json({
         success: false,
         message: 'Your account has been disabled',

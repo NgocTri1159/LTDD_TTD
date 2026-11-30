@@ -1,21 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 import '../../models/attempt_detail_model.dart';
+import '../../models/exam_model.dart';
 import '../../models/question_model.dart';
 import '../../models/quiz_submission_result_model.dart';
 import '../../services/quiz_service.dart';
+import 'quiz_review_screen.dart';
+import 'quiz_taking_screen.dart';
 
 class QuizResultScreen extends StatelessWidget {
+  final String? examId;
+  final ExamModel? exam;
+  final String? gameModeId;
   final String examTitle;
+  final String? subjectName;
   final QuizSubmissionResultModel result;
   final List<QuestionModel> fallbackQuestions;
   final Map<String, Set<String>> fallbackSelectedAnswers;
+  final VoidCallback? onRetry;
 
   const QuizResultScreen({
     super.key,
+    this.examId,
+    this.exam,
+    this.gameModeId,
     required this.examTitle,
+    this.subjectName,
     required this.result,
     this.fallbackQuestions = const [],
     this.fallbackSelectedAnswers = const {},
+    this.onRetry,
   });
 
   String _formatDuration(int totalSeconds) {
@@ -27,6 +40,70 @@ class QuizResultScreen extends StatelessWidget {
   String _formatScore() {
     final s = result.totalScore;
     return s % 1 == 0 ? s.toInt().toString() : s.toStringAsFixed(1);
+  }
+
+  void _handleRetry(BuildContext context) {
+    if (onRetry != null) {
+      onRetry!();
+      return;
+    }
+
+    if (exam != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => QuizTakingScreen(
+            exam: exam!,
+            gameModeId: gameModeId,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Không tìm thấy thông tin đề thi để làm lại.'),
+          backgroundColor: const Color(0xFFE53935),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _openQuizReview(BuildContext context) {
+    final targetQuizId = (exam?.id ?? examId ?? '').trim();
+    if (targetQuizId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Không tìm thấy mã bộ đề để gửi đánh giá.'),
+          backgroundColor: const Color(0xFFE53935),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuizReviewScreen(
+          quizId: targetQuizId,
+          quizTitle: examTitle,
+          subjectName: subjectName,
+          totalQuestions: result.totalQuestions,
+        ),
+      ),
+    );
   }
 
   void _showReviewModal(BuildContext context) {
@@ -347,7 +424,7 @@ class QuizResultScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -381,26 +458,95 @@ class QuizResultScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF1E293B),
-                    elevation: 0,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      width: 1.5,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                  },
-                  child: const Text(
-                    'Về trang chính',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  onPressed: () => _openQuizReview(context),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.star_rate_rounded,
+                        color: Color(0xFFFFC107),
+                        size: 22,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Đánh giá bộ đề',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEEF2FF),
+                          foregroundColor: const Color(0xFF5552E8),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(25),
+                          ),
+                        ),
+                        onPressed: () => _handleRetry(context),
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        label: const Text(
+                          'Làm lại',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1E293B),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(25),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
+                        },
+                        icon: const Icon(Icons.home_rounded, size: 20),
+                        label: const Text(
+                          'Trang chính',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const Spacer(flex: 3),
             ],
