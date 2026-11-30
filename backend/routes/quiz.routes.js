@@ -1,4 +1,3 @@
-
 const express = require('express');
 const router = express.Router();
 
@@ -40,6 +39,24 @@ router.post(
   verifyFirebaseToken,
   verifyUserStatus,
   quizController.submitAttempt
+);
+
+// ==========================================
+// 4. DANH GIA BO DE
+// GET & POST /api/quiz/:examId/reviews
+// ==========================================
+router.get(
+  '/:examId/reviews',
+  verifyFirebaseToken,
+  verifyUserStatus,
+  quizController.getQuizReviews
+);
+
+router.post(
+  '/:examId/reviews',
+  verifyFirebaseToken,
+  verifyUserStatus,
+  quizController.submitQuizReview
 );
 
 module.exports = router;
