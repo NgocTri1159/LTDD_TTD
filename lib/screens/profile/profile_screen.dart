@@ -13,11 +13,13 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const Color bannerBlue = Color(0xFF72D6FF);
-  static const Color progressBlue = Color(0xFF2196F3);
   static const Color primaryPurple = Color(0xFF565CEB);
+  static const Color secondaryPurple = Color(0xFF474DD6);
+  static const Color cardLavender = Color(0xFFECEEFF);
+  static const Color accentOrange = Color(0xFFF79E1B);
   static const Color darkText = Color(0xFF1E1E2C);
-  static const Color pageBg = Color(0xFFF6F7FB);
+  static const Color mutedText = Color(0xFF6E7191);
+  static const Color pageBg = Color(0xFFF9FAFF);
 
   final SupabaseClient _supabase = Supabase.instance.client;
   final ImagePicker _picker = ImagePicker();
@@ -26,9 +28,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isSaving = false;
 
   String _displayName = '';
+  String _email = '';
   String _avatarUrl = '';
   String _bio = 'Đây là những dòng mô tả về mình.';
   int _level = 1;
+  int _currentExp = 0;
   double _levelProgress = 0.05;
   String _rankTitle = 'ĐỒNG';
   int _rankPoints = 0;
@@ -55,6 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() {
       _displayName = fallbackName;
+      _email = user.email ?? '';
       _avatarUrl = user.photoURL ?? '';
     });
 
@@ -98,6 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (dbAvatar.trim().isNotEmpty) _avatarUrl = dbAvatar.trim();
           if (dbBio.trim().isNotEmpty) _bio = dbBio.trim();
           _level = dbLevel;
+          _currentExp = dbExp % 100;
           _levelProgress = ((dbExp % 100) / 100).clamp(0.05, 1.0);
           _rankPoints = dbRankPoints;
           _rankTitle = dbRank.trim().isNotEmpty
@@ -314,10 +320,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'Đổi tên hiển thị',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            color: darkText,
+          ),
         ),
         content: TextField(
           controller: controller,
@@ -328,26 +338,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             filled: true,
             fillColor: pageBg,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE3E6FA)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE3E6FA)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: primaryPurple, width: 1.6),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Hủy'),
+            child: const Text(
+              'Hủy',
+              style: TextStyle(color: mutedText, fontWeight: FontWeight.w600),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
             style: ElevatedButton.styleFrom(
               backgroundColor: primaryPurple,
               foregroundColor: Colors.white,
+              elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text('Lưu'),
+            child: const Text(
+              'Lưu thay đổi',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -364,10 +389,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'Chỉnh sửa mô tả',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          'Chỉnh sửa giới thiệu',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            color: darkText,
+          ),
         ),
         content: TextField(
           controller: controller,
@@ -379,26 +408,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             filled: true,
             fillColor: pageBg,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE3E6FA)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE3E6FA)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: primaryPurple, width: 1.6),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Hủy'),
+            child: const Text(
+              'Hủy',
+              style: TextStyle(color: mutedText, fontWeight: FontWeight.w600),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
             style: ElevatedButton.styleFrom(
               backgroundColor: primaryPurple,
               foregroundColor: Colors.white,
+              elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text('Lưu'),
+            child: const Text(
+              'Lưu mô tả',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -425,16 +469,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       constraints: const BoxConstraints(maxWidth: 560),
                       child: Column(
                         children: [
-                          _buildBannerAndAvatar(),
+                          _buildHeaderAndAvatar(),
                           const SizedBox(height: 14),
-                          _buildNameSection(),
+                          _buildIdentitySection(),
+                          const SizedBox(height: 22),
+                          _buildLevelAndRankCard(),
                           const SizedBox(height: 16),
-                          _buildLevelProgressBar(),
-                          const SizedBox(height: 16),
-                          _buildRankBadge(),
-                          const SizedBox(height: 20),
                           _buildBioCard(),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 36),
                         ],
                       ),
                     ),
@@ -442,7 +484,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 if (_isSaving)
                   Container(
-                    color: Colors.black.withValues(alpha: 0.2),
+                    color: Colors.black.withValues(alpha: 0.22),
                     child: const Center(
                       child: CircularProgressIndicator(color: primaryPurple),
                     ),
@@ -452,48 +494,95 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildBannerAndAvatar() {
+  Widget _buildHeaderAndAvatar() {
     final topPadding = MediaQuery.of(context).padding.top;
 
     return SizedBox(
-      height: topPadding + 165,
+      height: topPadding + 190,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
           Container(
-            height: topPadding + 118,
+            height: topPadding + 136,
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(12, topPadding + 8, 16, 12),
-            color: bannerBlue,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  icon: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: darkText,
-                    size: 26,
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: InkWell(
-                    onTap: _pickAndUploadAvatar,
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Padding(
-                      padding: EdgeInsets.all(6),
-                      child: Icon(
-                        Icons.photo_camera_outlined,
-                        color: darkText,
-                        size: 22,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [primaryPurple, secondaryPurple],
+              ),
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(32),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(32),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -30,
+                    top: -20,
+                    child: Container(
+                      width: 140,
+                      height: 140,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.08),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Positioned(
+                    left: -20,
+                    bottom: -40,
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.06),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(12, topPadding + 6, 16, 0),
+                    child: Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: IconButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                            tooltip: 'Quay lại',
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'Hồ Sơ Cá Nhân',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Positioned(
@@ -504,17 +593,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 96,
-                    height: 96,
+                    width: 108,
+                    height: 108,
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF7B88FF),
-                      border: Border.all(color: Colors.white, width: 3.5),
+                      color: Colors.white,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                          color: primaryPurple.withValues(alpha: 0.22),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
                         ),
                       ],
                     ),
@@ -529,27 +618,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   Positioned(
-                    right: -2,
-                    bottom: 0,
+                    right: 0,
+                    bottom: 2,
                     child: Container(
-                      width: 28,
-                      height: 28,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: accentOrange,
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFE0E4F5)),
+                        border: Border.all(color: Colors.white, width: 2.5),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
-                            blurRadius: 4,
+                            color: Colors.black.withValues(alpha: 0.16),
+                            blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
                         ],
                       ),
                       child: const Icon(
-                        Icons.photo_camera_outlined,
+                        Icons.camera_alt_rounded,
                         size: 16,
-                        color: darkText,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -564,136 +653,253 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildDefaultAvatar() {
     return Container(
-      color: const Color(0xFFFFD54F),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cardLavender, Color(0xFFD8DCFF)],
+        ),
+      ),
       alignment: Alignment.center,
       child: Text(
         _displayName.isNotEmpty ? _displayName[0].toUpperCase() : 'P',
         style: const TextStyle(
-          fontSize: 38,
+          fontSize: 40,
           fontWeight: FontWeight.w900,
-          color: Color(0xFF282B78),
+          color: primaryPurple,
         ),
       ),
     );
   }
 
-  Widget _buildNameSection() {
+  Widget _buildIdentitySection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
         children: [
-          Flexible(
-            child: Text(
-              _displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: darkText,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: _showEditNameDialog,
-            borderRadius: BorderRadius.circular(8),
-            child: const Padding(
-              padding: EdgeInsets.all(4),
-              child: Icon(
-                Icons.edit_square,
-                size: 20,
-                color: darkText,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLevelProgressBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 42,
-            height: 42,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(
-                  Icons.star_rounded,
-                  color: Color(0xFFFFB74D),
-                  size: 42,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '$_level',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: darkText,
-                    ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  _displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: darkText,
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _showEditNameDialog,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: cardLavender,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.edit_rounded,
+                    size: 16,
+                    color: primaryPurple,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: _levelProgress,
-                minHeight: 8,
-                backgroundColor: const Color(0xFFE3E6EE),
-                valueColor: const AlwaysStoppedAnimation<Color>(progressBlue),
+          if (_email.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: cardLavender.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                _email,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: mutedText,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildRankBadge() {
+  Widget _buildLevelAndRankCard() {
     final rankColor = RankService.getRankColor(_rankTitle);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: rankColor,
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFECEEFF)),
         boxShadow: [
           BoxShadow(
-            color: rankColor.withValues(alpha: 0.35),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF282B78).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
         children: [
-          const Icon(
-            Icons.shield_outlined,
-            size: 17,
-            color: darkText,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: rankColor.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.workspace_premium_rounded,
+                      color: darkText,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Hạng hiện tại',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: mutedText,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        _rankTitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: darkText,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: rankColor,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: rankColor.withValues(alpha: 0.35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  '$_rankPoints RP',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: darkText,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
-          Text(
-            '$_rankTitle • $_rankPoints RP',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: darkText,
-              letterSpacing: 0.5,
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: Color(0xFFF0F2FA)),
+          ),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: accentOrange.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'LV',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: accentOrange,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      '$_level',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: darkText,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Cấp độ $_level',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: darkText,
+                          ),
+                        ),
+                        Text(
+                          '$_currentExp / 100 EXP',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: primaryPurple,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: _levelProgress,
+                        minHeight: 9,
+                        backgroundColor: cardLavender,
+                        valueColor:
+                            const AlwaysStoppedAnimation<Color>(primaryPurple),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -703,45 +909,91 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildBioCard() {
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 130),
-      margin: const EdgeInsets.symmetric(horizontal: 24),
-      padding: const EdgeInsets.fromLTRB(18, 16, 14, 12),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFECEEFF)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF282B78).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            _bio.isNotEmpty ? _bio : 'Đây là những dòng mô tả về mình.',
-            style: const TextStyle(
-              fontSize: 14.5,
-              color: darkText,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.bottomRight,
-            child: InkWell(
-              onTap: _showEditBioDialog,
-              borderRadius: BorderRadius.circular(8),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(
-                  Icons.edit_square,
-                  size: 20,
-                  color: darkText,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.person_pin_outlined,
+                    size: 19,
+                    color: primaryPurple,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Giới thiệu bản thân',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: darkText,
+                    ),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: _showEditBioDialog,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: cardLavender,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.edit_rounded,
+                        size: 14,
+                        color: primaryPurple,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Sửa',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: primaryPurple,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: pageBg,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _bio.isNotEmpty ? _bio : 'Đây là những dòng mô tả về mình.',
+              style: const TextStyle(
+                fontSize: 14,
+                color: darkText,
+                height: 1.5,
               ),
             ),
           ),

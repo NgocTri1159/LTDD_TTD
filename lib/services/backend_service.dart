@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+﻿import 'dart:async';
+import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
 
@@ -9,6 +10,15 @@ import 'package:http_parser/http_parser.dart';
 
 class BackendService {
   static const core.String baseUrl = 'https://ltdd-ttd.onrender.com';
+
+  // Đánh thức server Render sớm (gọi ngầm khi mở màn hình đăng nhập/quên mật khẩu)
+  static core.Future<void> warmUp() async {
+    try {
+      await http
+          .get(core.Uri.parse(baseUrl))
+          .timeout(const core.Duration(seconds: 30));
+    } catch (_) {}
+  }
 
   // Đợi Firebase Auth khôi phục phiên đăng nhập (tránh lỗi User not signed in khi F5 trên Web)
   static core.Future<User> _getAuthenticatedUser() async {
@@ -70,7 +80,52 @@ class BackendService {
         throw core.Exception('Unsupported HTTP method: $method');
     }
 
-    return await requestFuture.timeout(const core.Duration(seconds: 60));
+    try {
+      return await requestFuture.timeout(const core.Duration(seconds: 90));
+    } on TimeoutException {
+      throw core.Exception(
+        'Máy chủ phản hồi quá lâu (đang khởi động). Vui lòng bấm thử lại sau vài giây.',
+      );
+    } on http.ClientException {
+      throw core.Exception(
+        'Không thể kết nối tới máy chủ. Vui lòng kiểm tra Internet trên điện thoại.',
+      );
+    }
+  }
+
+  // Helper gửi request công khai (dùng cho OTP quên mật khẩu)
+  static core.Future<core.Map<core.String, dynamic>> _postPublicJson(
+    core.String path,
+    core.Map<core.String, dynamic> payload, {
+    core.String fallbackError = 'Yêu cầu thất bại.',
+  }) async {
+    try {
+      final response = await http
+          .post(
+            core.Uri.parse('$baseUrl$path'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(payload),
+          )
+          .timeout(const core.Duration(seconds: 90));
+
+      core.Map<core.String, dynamic> data = {};
+      try {
+        data = jsonDecode(response.body) as core.Map<core.String, dynamic>;
+      } catch (_) {}
+
+      if (response.statusCode != 200 || data['success'] != true) {
+        throw core.Exception(data['message'] ?? fallbackError);
+      }
+      return data;
+    } on TimeoutException {
+      throw core.Exception(
+        'Hết thời gian chờ máy chủ (90s). Hãy đợi 10 giây rồi bấm Gửi mã lại.',
+      );
+    } on http.ClientException {
+      throw core.Exception(
+        'Lỗi kết nối mạng tới máy chủ. Vui lòng kiểm tra Wi-Fi/4G.',
+      );
+    }
   }
 
   // Public wrappers
@@ -129,7 +184,7 @@ class BackendService {
     );
 
     final streamedResponse = await request.send().timeout(
-      const core.Duration(seconds: 60),
+      const core.Duration(seconds: 90),
     );
 
     final response = await http.Response.fromStream(streamedResponse);
@@ -196,47 +251,25 @@ class BackendService {
   // QUÊN MẬT KHẨU QUA EMAIL OTP (KHÔNG CẦN TOKEN ĐĂNG NHẬP)
   // =========================
   static core.Future<void> sendResetOtp(core.String email) async {
-    final response = await http
-        .post(
-          core.Uri.parse('$baseUrl/api/auth/send-reset-otp'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'email': email.trim()}),
-        )
-        .timeout(const core.Duration(seconds: 60));
-
-    core.Map<core.String, dynamic> data = {};
-    try {
-      data = jsonDecode(response.body) as core.Map<core.String, dynamic>;
-    } catch (_) {}
-
-    if (response.statusCode != 200 || data['success'] != true) {
-      throw core.Exception(data['message'] ?? 'Không thể gửi mã xác nhận.');
-    }
+    await _postPublicJson(
+      '/api/auth/send-reset-otp',
+      {'email': email.trim()},
+      fallbackError: 'Không thể gửi mã xác nhận.',
+    );
   }
 
   static core.Future<void> verifyResetOtp({
     required core.String email,
     required core.String otp,
   }) async {
-    final response = await http
-        .post(
-          core.Uri.parse('$baseUrl/api/auth/verify-reset-otp'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'email': email.trim(),
-            'otp': otp.trim(),
-          }),
-        )
-        .timeout(const core.Duration(seconds: 60));
-
-    core.Map<core.String, dynamic> data = {};
-    try {
-      data = jsonDecode(response.body) as core.Map<core.String, dynamic>;
-    } catch (_) {}
-
-    if (response.statusCode != 200 || data['success'] != true) {
-      throw core.Exception(data['message'] ?? 'Mã xác nhận không đúng.');
-    }
+    await _postPublicJson(
+      '/api/auth/verify-reset-otp',
+      {
+        'email': email.trim(),
+        'otp': otp.trim(),
+      },
+      fallbackError: 'Mã xác nhận không đúng.',
+    );
   }
 
   static core.Future<void> resetPasswordWithOtp({
@@ -244,25 +277,14 @@ class BackendService {
     required core.String otp,
     required core.String newPassword,
   }) async {
-    final response = await http
-        .post(
-          core.Uri.parse('$baseUrl/api/auth/reset-password-with-otp'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'email': email.trim(),
-            'otp': otp.trim(),
-            'newPassword': newPassword,
-          }),
-        )
-        .timeout(const core.Duration(seconds: 60));
-
-    core.Map<core.String, dynamic> data = {};
-    try {
-      data = jsonDecode(response.body) as core.Map<core.String, dynamic>;
-    } catch (_) {}
-
-    if (response.statusCode != 200 || data['success'] != true) {
-      throw core.Exception(data['message'] ?? 'Không thể đặt lại mật khẩu.');
-    }
+    await _postPublicJson(
+      '/api/auth/reset-password-with-otp',
+      {
+        'email': email.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      },
+      fallbackError: 'Không thể đặt lại mật khẩu.',
+    );
   }
 }

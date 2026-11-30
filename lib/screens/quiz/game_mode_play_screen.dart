@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/game_mode_engine.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
-import '../../theme/app_theme.dart';
 
 class GameModePlayScreen extends StatefulWidget {
   final GameModeType modeType;

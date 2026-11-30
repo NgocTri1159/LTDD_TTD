@@ -1,6 +1,5 @@
 const express = require('express');
 const cors = require('cors');
-const nodemailer = require('nodemailer');
 
 const {
   initializeApp,
@@ -39,7 +38,7 @@ initializeApp({
 const auth = getAuth();
 
 // ==========================================
-// 4. KHỞI TẠO EXPRESS & MAILER
+// 4. KHỞI TẠO EXPRESS & HÀM GỬI OTP QUA GAS
 // ==========================================
 
 const app = express();
@@ -49,13 +48,30 @@ app.use(express.json());
 
 const otpStore = new Map();
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_PASSWORD,
-  },
-});
+async function sendOtpViaGoogleAppsScript(email, otp) {
+  const gasUrl = (process.env.GAS_EMAIL_URL || '').trim();
+  if (!gasUrl) {
+    throw new Error('Chưa cấu hình biến môi trường GAS_EMAIL_URL trên Render.');
+  }
+
+  const response = await fetch(gasUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp }),
+  });
+
+  const rawText = await response.text();
+  let result = {};
+  try {
+    result = JSON.parse(rawText);
+  } catch (_) {
+    throw new Error(`Phản hồi không hợp lệ từ Google Apps Script (HTTP ${response.status}).`);
+  }
+
+  if (!response.ok || result.success !== true) {
+    throw new Error(result.message || 'Không thể gửi email qua Google Apps Script.');
+  }
+}
 
 async function isAdminAccount(email) {
   const { data, error } = await supabase
@@ -189,8 +205,9 @@ app.post('/auth/provision-role', async (req, res) => {
 // ==========================================
 
 app.post('/api/auth/send-reset-otp', async (req, res) => {
+  const email = (req.body.email || '').trim().toLowerCase();
+
   try {
-    const email = (req.body.email || '').trim().toLowerCase();
     if (!email) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập email.' });
     }
@@ -211,27 +228,15 @@ app.post('/api/auth/send-reset-otp', async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000, // Hết hạn sau 5 phút
     });
 
-    await transporter.sendMail({
-      from: `"Fhasarid - QuizMaster" <${process.env.SMTP_EMAIL}>`,
-      to: email,
-      subject: 'Mã xác nhận đặt lại mật khẩu',
-      html: `
-        <div style="font-family: Arial, sans-serif; padding: 20px; color: #1A1D3B;">
-          <h2>Đặt lại mật khẩu tài khoản</h2>
-          <p>Mã xác nhận gồm 4 chữ số của bạn là:</p>
-          <div style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #565CEB; margin: 16px 0;">
-            ${otp}
-          </div>
-          <p>Mã có hiệu lực trong <b>5 phút</b>. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
-        </div>
-      `,
-    });
+    await sendOtpViaGoogleAppsScript(email, otp);
 
     return res.json({
       success: true,
       message: 'Đã gửi mã xác nhận gồm 4 chữ số tới email.',
     });
   } catch (error) {
+    if (email) otpStore.delete(email);
+
     if (error.code === 'auth/user-not-found') {
       return res.status(404).json({
         success: false,

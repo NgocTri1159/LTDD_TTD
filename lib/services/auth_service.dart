@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'supabase_service.dart';
 import 'backend_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+  );
 
   // Theo dõi trạng thái đăng nhập
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -114,17 +118,36 @@ class AuthService {
     }
   }
 
-  // Đăng nhập bằng Google (Web & Mobile)
+  // Đăng nhập bằng Google (Web & Native Mobile)
   Future<UserCredential> loginWithGoogle() async {
     try {
-      final googleProvider = GoogleAuthProvider()
-        ..addScope('email')
-        ..addScope('profile')
-        ..setCustomParameters({'prompt': 'select_account'});
+      late final UserCredential credential;
 
-      final UserCredential credential = kIsWeb
-          ? await _auth.signInWithPopup(googleProvider)
-          : await _auth.signInWithProvider(googleProvider);
+      if (kIsWeb) {
+        final googleProvider = GoogleAuthProvider()
+          ..addScope('email')
+          ..addScope('profile')
+          ..setCustomParameters({'prompt': 'select_account'});
+        credential = await _auth.signInWithPopup(googleProvider);
+      } else {
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) {
+          throw FirebaseAuthException(
+            code: 'popup-closed-by-user',
+            message: 'Bạn đã hủy đăng nhập Google.',
+          );
+        }
+
+        final GoogleSignInAuthentication googleAuth =
+            await googleUser.authentication;
+
+        final OAuthCredential oauthCredential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        credential = await _auth.signInWithCredential(oauthCredential);
+      }
 
       final user = credential.user;
 
@@ -139,7 +162,7 @@ class AuthService {
         tokenResult = await user.getIdTokenResult(true);
       }
 
-      // 2. Đồng bộ hồ sơ sang Supabase (đảm bảo user Google lần đầu có dữ liệu)
+      // 2. Đồng bộ hồ sơ sang Supabase
       final displayName = (user.displayName != null &&
               user.displayName!.trim().isNotEmpty)
           ? user.displayName!.trim()
@@ -187,10 +210,7 @@ class AuthService {
         password: oldPassword,
       );
 
-      // Xác thực lại mật khẩu cũ trước khi đổi
       await user.reauthenticateWithCredential(credential);
-
-      // Cập nhật mật khẩu mới
       await user.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
       switch (e.code) {
@@ -211,6 +231,11 @@ class AuthService {
 
   // Đăng xuất
   Future<void> logout() async {
+    if (!kIsWeb) {
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+    }
     await _auth.signOut();
   }
 
