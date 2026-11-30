@@ -1,6 +1,39 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'dart:core';
+import 'dart:core' as core;
+import 'package:material_ui/material_ui.dart';
 import '../../services/backend_service.dart';
+
+class QuizReviewItem {
+  final String userName;
+  final int stars;
+  final String comment;
+  final core.List<String> tags;
+  final String createdAt;
+
+  const QuizReviewItem({
+    required this.userName,
+    required this.stars,
+    required this.comment,
+    required this.tags,
+    required this.createdAt,
+  });
+
+  factory QuizReviewItem.fromJson(Map<String, dynamic> json) {
+    final rawTags = json['tags'];
+    final parsedTags = rawTags is core.List
+        ? rawTags.map((e) => e.toString()).toList()
+        : <String>[];
+
+    return QuizReviewItem(
+      userName: (json['userName'] ?? 'Người dùng').toString(),
+      stars: (json['stars'] as num?)?.toInt() ?? 5,
+      comment: (json['comment'] ?? '').toString(),
+      tags: parsedTags,
+      createdAt: (json['createdAt'] ?? '').toString(),
+    );
+  }
+}
 
 class QuizReviewScreen extends StatefulWidget {
   final String quizId;
@@ -35,7 +68,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
 
   final Set<String> _selectedTags = {};
 
-  final List<String> _quickTags = [
+  final core.List<String> _quickTags = [
     'Câu hỏi sát thực tế',
     'Giải thích dễ hiểu',
     'Độ khó hợp lý',
@@ -44,24 +77,23 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     'Có lỗi chính tả',
   ];
 
-  // Dữ liệu đánh giá mẫu (sẽ được thay thế khi gọi API thành công)
   double _averageRating = 4.8;
   int _totalReviews = 24;
-  List> _reviews = [
-    {
-      'userName': 'Minh Anh',
-      'stars': 5,
-      'comment': 'Bộ đề bám sát kiến thức trọng tâm, làm xong ôn tập rất hiệu quả.',
-      'tags': ['Câu hỏi sát thực tế', 'Độ khó hợp lý'],
-      'createdAt': '2 giờ trước',
-    },
-    {
-      'userName': 'Hoàng Nam',
-      'stars': 4,
-      'comment': 'Câu hỏi hay, nhưng một vài câu phần cuối hơi dài.',
-      'tags': ['Nội dung chính xác'],
-      'createdAt': '1 ngày trước',
-    },
+  core.List<QuizReviewItem> _reviews = [
+    const QuizReviewItem(
+      userName: 'Minh Anh',
+      stars: 5,
+      comment: 'Bộ đề bám sát kiến thức trọng tâm, làm xong ôn tập rất hiệu quả.',
+      tags: ['Câu hỏi sát thực tế', 'Độ khó hợp lý'],
+      createdAt: '2 giờ trước',
+    ),
+    const QuizReviewItem(
+      userName: 'Hoàng Nam',
+      stars: 4,
+      comment: 'Câu hỏi hay, nhưng một vài câu phần cuối hơi dài.',
+      tags: ['Nội dung chính xác'],
+      createdAt: '1 ngày trước',
+    ),
   ];
 
   @override
@@ -92,7 +124,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     }
   }
 
-  Future<void> _fetchReviews() async {
+Future<void> _fetchReviews() async {
     try {
       final response = await BackendService.get(
         '/api/quiz/${widget.quizId}/reviews',
@@ -100,17 +132,27 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         if (decoded['success'] == true && mounted) {
+          final rawList = decoded['reviews'];
+          final core.List<QuizReviewItem> loadedReviews = [];
+
+          if (rawList is core.List) {
+            for (final item in rawList) {
+              if (item is Map<String, dynamic>) {
+                loadedReviews.add(QuizReviewItem.fromJson(item));
+              }
+            }
+          }
+
           setState(() {
             _averageRating =
                 (decoded['averageRating'] as num?)?.toDouble() ?? _averageRating;
             _totalReviews = (decoded['totalReviews'] as int?) ?? _totalReviews;
-            final list = decoded['reviews'] as List<dynamic>? ?? [];
-            _reviews = list.map((e) => Map<String, dynamic>.from(e)).toList();
+            _reviews = loadedReviews;
           });
         }
       }
     } catch (_) {
-      // Giữ dữ liệu mặc định nếu backend chưa mở endpoint /reviews
+      // Giữ dữ liệu mặc định nếu chưa tải được từ server
     } finally {
       if (mounted) setState(() => _isLoadingReviews = false);
     }
@@ -143,24 +185,27 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
 
       if (!mounted) return;
       _onReviewSubmittedSuccess(comment, tags);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      // Nếu endpoint backend chưa tạo, vẫn cập nhật UI cục bộ để kiểm thử giao diện
       _onReviewSubmittedSuccess(comment, tags);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _onReviewSubmittedSuccess(String comment, List<String> tags) {
+  void _onReviewSubmittedSuccess(String comment, core.List<String> tags) {
     setState(() {
-      _reviews.insert(0, {
-        'userName': 'Bạn',
-        'stars': _selectedStars,
-        'comment': comment.isEmpty ? 'Đã đánh giá $_selectedStars sao.' : comment,
-        'tags': tags,
-        'createdAt': 'Vừa xong',
-      });
+      _reviews.insert(
+        0,
+        QuizReviewItem(
+          userName: 'Bạn',
+          stars: _selectedStars,
+          comment:
+              comment.isEmpty ? 'Đã đánh giá $_selectedStars sao.' : comment,
+          tags: tags,
+          createdAt: 'Vừa xong',
+        ),
+      );
       _averageRating =
           ((_averageRating * _totalReviews) + _selectedStars) / (_totalReviews + 1);
       _totalReviews += 1;
@@ -331,7 +376,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
           // Hàng 5 ngôi sao tương tác
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(5, (index) {
+            children: core.List.generate(5, (index) {
               final starValue = index + 1;
               final isSelected = starValue <= _selectedStars;
               return GestureDetector(
@@ -548,9 +593,9 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     );
   }
 
-  Widget _buildReviewItemCard(Map<String, dynamic> item) {
-    final stars = (item['stars'] as int?) ?? 5;
-    final tags = (item['tags'] as List<dynamic>?)?.cast<String>() ?? [];
+  Widget _buildReviewItemCard(QuizReviewItem item) {
+    final initialChar =
+        item.userName.isNotEmpty ? item.userName[0].toUpperCase() : 'U';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -569,7 +614,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                 radius: 16,
                 backgroundColor: cardLavender,
                 child: Text(
-                  (item['userName'] as String? ?? 'U')[0].toUpperCase(),
+                  initialChar,
                   style: const TextStyle(
                     color: primaryPurple,
                     fontWeight: FontWeight.bold,
@@ -583,7 +628,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item['userName'] as String? ?? 'Người dùng',
+                      item.userName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
@@ -591,7 +636,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                       ),
                     ),
                     Text(
-                      item['createdAt'] as String? ?? '',
+                      item.createdAt,
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: Colors.grey,
@@ -601,23 +646,25 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                 ),
               ),
               Row(
-                children: List.generate(
+                children: core.List.generate(
                   5,
                   (i) => Icon(
-                    i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    i < item.stars
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     size: 16,
-                    color: i < stars ? accentOrange : Colors.grey.shade300,
+                    color: i < item.stars ? accentOrange : Colors.grey.shade300,
                   ),
                 ),
               ),
             ],
           ),
-          if (tags.isNotEmpty) ...[
+          if (item.tags.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
               runSpacing: 4,
-              children: tags
+              children: item.tags
                   .map(
                     (t) => Container(
                       padding: const EdgeInsets.symmetric(
@@ -641,10 +688,10 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                   .toList(),
             ),
           ],
-          if ((item['comment'] as String? ?? '').isNotEmpty) ...[
+          if (item.comment.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              item['comment'] as String,
+              item.comment,
               style: const TextStyle(
                 fontSize: 13.5,
                 height: 1.4,
