@@ -8,6 +8,43 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/backend_service.dart';
 import '../../services/role_service.dart';
 
+core.String normalizeRankDisplay(dynamic rawRank) {
+  final upper = (rawRank ?? '').toString().trim().toUpperCase();
+  switch (upper) {
+    case 'CAO THỦ':
+      return 'Cao Thủ';
+    case 'KIM CƯƠNG':
+      return 'Kim Cương';
+    case 'BẠCH KIM':
+      return 'Bạch Kim';
+    case 'VÀNG':
+      return 'Vàng';
+    case 'BẠC':
+      return 'Bạc';
+    case 'ĐỒNG':
+    default:
+      return 'Đồng';
+  }
+}
+
+core.int getSyncedRankPoints(core.String rankDisplay, core.int currentRp) {
+  switch (rankDisplay) {
+    case 'Cao Thủ':
+      return currentRp >= 1000 ? currentRp : 1000;
+    case 'Kim Cương':
+      return (currentRp >= 700 && currentRp < 1000) ? currentRp : 700;
+    case 'Bạch Kim':
+      return (currentRp >= 450 && currentRp < 700) ? currentRp : 450;
+    case 'Vàng':
+      return (currentRp >= 250 && currentRp < 450) ? currentRp : 250;
+    case 'Bạc':
+      return (currentRp >= 100 && currentRp < 250) ? currentRp : 100;
+    case 'Đồng':
+    default:
+      return (currentRp >= 0 && currentRp < 100) ? currentRp : 0;
+  }
+}
+
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
 
@@ -118,8 +155,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   core.String _getRank(core.Map<core.String, dynamic> user) {
-    final rank = (user['xep_hang'] ?? user['rank'] ?? 'Đồng').toString().trim();
-    return rank.isEmpty ? 'Đồng' : rank;
+    final raw = user['hang'] ?? user['xep_hang'] ?? user['rank'] ?? 'Đồng';
+    return normalizeRankDisplay(raw);
   }
 
   core.int _getLevel(core.Map<core.String, dynamic> user) {
@@ -1446,8 +1483,8 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
             ? role
             : 'user';
 
-    final rank = (u['xep_hang'] ?? u['rank'] ?? 'Đồng').toString().trim();
-    _selectedRank = _rankOptions.contains(rank) ? rank : 'Đồng';
+    final rawRank = u['hang'] ?? u['xep_hang'] ?? u['rank'] ?? 'Đồng';
+    _selectedRank = normalizeRankDisplay(rawRank);
 
     final status = (u['trang_thai'] ?? 'active').toString().toLowerCase();
     _isLocked = status == 'locked' || status == 'blocked' || u['bi_khoa'] == true;
@@ -1871,11 +1908,12 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
         }
       }
 
-      if (u.containsKey('rank') && !u.containsKey('xep_hang')) {
-        updates['rank'] = _selectedRank;
-      } else {
-        updates['xep_hang'] = _selectedRank;
-      }
+      // Đồng bộ cả cột hạng (hang + xep_hang) và điểm RP (diem_rank) cho Bảng xếp hạng
+      final currentRp = (u['diem_rank'] as num?)?.toInt() ?? 0;
+      final syncedRp = getSyncedRankPoints(_selectedRank, currentRp);
+      updates['hang'] = _selectedRank.toUpperCase();
+      updates['xep_hang'] = _selectedRank;
+      updates['diem_rank'] = syncedRp;
 
       final bioText = _bioController.text.trim();
       if (u.containsKey('tieu_su') && !u.containsKey('mo_ta')) {
@@ -1896,8 +1934,10 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã lưu thông tin tài khoản thành công.'),
+        SnackBar(
+          content: Text(
+            'Đã lưu thông tin tài khoản ($_selectedRank • $syncedRp RP).',
+          ),
           backgroundColor: Colors.green,
         ),
       );

@@ -16,8 +16,7 @@ import 'supabase_service.dart';
 class QuizService {
   static SupabaseClient get _supabase => SupabaseService.client;
 
-  static String? get _currentUserId =>
-      FirebaseAuth.instance.currentUser?.uid;
+  static String? get _currentUserId => FirebaseAuth.instance.currentUser?.uid;
 
   /// Đọc và kiểm tra phản hồi JSON từ Backend.
   static core.Map<String, dynamic> _parseBackendResponse(
@@ -41,9 +40,7 @@ class QuizService {
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         result['success'] != true) {
-      throw Exception(
-        result['message']?.toString() ?? defaultMessage,
-      );
+      throw Exception(result['message']?.toString() ?? defaultMessage);
     }
 
     return result;
@@ -82,18 +79,13 @@ class QuizService {
     }
 
     if (roomId != null && roomId.isNotEmpty) {
-      throw Exception(
-        'API bắt đầu thi hiện chưa hỗ trợ tham số roomId.',
-      );
+      throw Exception('API bắt đầu thi hiện chưa hỗ trợ tham số roomId.');
     }
 
     try {
       final response = await BackendService.post(
         '/api/quiz/attempts/start',
-        body: jsonEncode({
-          'examId': examId,
-          'gameModeId': gameModeId,
-        }),
+        body: jsonEncode({'examId': examId, 'gameModeId': gameModeId}),
       );
 
       final result = _parseBackendResponse(
@@ -104,9 +96,7 @@ class QuizService {
       final data = result['data'];
 
       if (data is! core.Map || data['attempt'] is! core.Map) {
-        throw Exception(
-          'Backend không trả về thông tin lượt thi hợp lệ.',
-        );
+        throw Exception('Backend không trả về thông tin lượt thi hợp lệ.');
       }
 
       final attemptJson = core.Map<String, dynamic>.from(
@@ -143,8 +133,7 @@ class QuizService {
           throw Exception('Thiếu mã câu hỏi khi nộp bài.');
         }
 
-        final selectedAnswers =
-            detail['dap_an_da_chon'] as core.List? ?? [];
+        final selectedAnswers = detail['dap_an_da_chon'] as core.List? ?? [];
 
         final selectedAnswerIds = <String>[];
 
@@ -168,22 +157,15 @@ class QuizService {
 
       final response = await BackendService.post(
         '/api/quiz/attempts/$attemptId/submit',
-        body: jsonEncode({
-          'answers': answers,
-        }),
+        body: jsonEncode({'answers': answers}),
       );
 
-      final result = _parseBackendResponse(
-        response,
-        'Không thể nộp bài thi.',
-      );
+      final result = _parseBackendResponse(response, 'Không thể nộp bài thi.');
 
       final data = result['data'];
 
       if (data is! core.Map) {
-        throw Exception(
-          'Backend không trả về kết quả bài thi hợp lệ.',
-        );
+        throw Exception('Backend không trả về kết quả bài thi hợp lệ.');
       }
 
       return QuizSubmissionResultModel.fromJson(
@@ -276,16 +258,20 @@ class QuizService {
           .select('id, ten_mon')
           .order('ten_mon', ascending: true);
 
-      final list =
-          core.List<core.Map<String, dynamic>>.from(response as core.List);
+      final list = core.List<core.Map<String, dynamic>>.from(
+        response as core.List,
+      );
 
       // Tách mục "Khác" (nếu đã có trong DB) để đưa xuống cuối cùng
       final otherItems = list
-          .where((e) =>
-              (e['ten_mon']?.toString().trim().toLowerCase() ?? '') == 'khác')
+          .where(
+            (e) =>
+                (e['ten_mon']?.toString().trim().toLowerCase() ?? '') == 'khác',
+          )
           .toList();
-      list.removeWhere((e) =>
-          (e['ten_mon']?.toString().trim().toLowerCase() ?? '') == 'khác');
+      list.removeWhere(
+        (e) => (e['ten_mon']?.toString().trim().toLowerCase() ?? '') == 'khác',
+      );
 
       if (otherItems.isNotEmpty) {
         list.addAll(otherItems);
@@ -302,7 +288,7 @@ class QuizService {
 
   /// Lấy danh sách câu hỏi có sẵn trong kho theo môn học.
   static core.Future<core.List<core.Map<String, dynamic>>>
-      getQuestionsBySubject(String monHocId) async {
+  getQuestionsBySubject(String monHocId) async {
     try {
       final response = await _supabase
           .from('cau_hoi')
@@ -324,6 +310,9 @@ class QuizService {
     required String moTa,
     required String monHocId,
     required core.List<core.Map<String, dynamic>> questions,
+    int? thoiGianGiay,
+    bool congKhai = true,
+    String? anhBiaUrl,
   }) async {
     final uid = _currentUserId;
     if (uid == null) {
@@ -354,56 +343,87 @@ class QuizService {
         }
       }
 
-      // 1. Lấy mã loại câu hỏi mặc định từ bảng loai_cau_hoi
+      // 1. Lấy mã loại câu hỏi mặc định từ bảng loai_cau_hoi (tránh lỗi nếu bảng trống)
       final questionType = await _supabase
           .from('loai_cau_hoi')
           .select('id')
           .limit(1)
-          .single();
-      final String loaiCauHoiId = questionType['id'].toString();
+          .maybeSingle();
+      final String? loaiCauHoiId = questionType?['id']?.toString();
 
-      // 2. Tạo bản ghi trong bảng de_thi (công khai và đã xuất bản)
+      // 2. Tạo bản ghi trong bảng de_thi
+      final examPayload = <String, dynamic>{
+        'tieu_de': tieuDe,
+        'mo_ta': moTa,
+        'mon_hoc_id': resolvedMonHocId,
+        'nguoi_tao_id': uid,
+        'cong_khai': congKhai,
+        'trang_thai': 'da_xuat_ban',
+        if (anhBiaUrl != null && anhBiaUrl.trim().isNotEmpty)
+          'anh_bia_url': anhBiaUrl.trim(),
+      };
+
       final examRes = await _supabase
           .from('de_thi')
-          .insert({
-            'tieu_de': tieuDe,
-            'mo_ta': moTa,
-            'mon_hoc_id': resolvedMonHocId,
-            'nguoi_tao_id': uid,
-            'cong_khai': true,
-            'trang_thai': 'da_xuat_ban',
-          })
+          .insert(examPayload)
           .select('id')
           .single();
 
       final String deThiId = examRes['id'].toString();
 
-      // 3. Tạo từng câu hỏi và 4 đáp án tương ứng
+      // Cập nhật thời gian làm bài nếu bảng de_thi có cột thoi_gian_lam_bai hoặc thoi_gian
+      if (thoiGianGiay != null) {
+        try {
+          await _supabase
+              .from('de_thi')
+              .update({'thoi_gian_lam_bai': thoiGianGiay})
+              .eq('id', deThiId);
+        } catch (_) {
+          try {
+            await _supabase
+                .from('de_thi')
+                .update({'thoi_gian': thoiGianGiay})
+                .eq('id', deThiId);
+          } catch (_) {}
+        }
+      }
+
+      // 3. Tạo từng câu hỏi (kèm mon_hoc_id) và các đáp án tương ứng
       for (int i = 0; i < questions.length; i++) {
         final q = questions[i];
 
+        final questionPayload = <String, dynamic>{
+          'de_thi_id': deThiId,
+          'mon_hoc_id': resolvedMonHocId,
+          if (loaiCauHoiId != null) 'loai_cau_hoi_id': loaiCauHoiId,
+          'noi_dung': q['noi_dung'],
+          if (q['hinh_anh_url'] != null &&
+              q['hinh_anh_url'].toString().trim().isNotEmpty)
+            'hinh_anh_url': q['hinh_anh_url'].toString().trim(),
+          'thu_tu': i + 1,
+        };
+
         final questionRes = await _supabase
             .from('cau_hoi')
-            .insert({
-              'de_thi_id': deThiId,
-              'loai_cau_hoi_id': loaiCauHoiId,
-              'noi_dung': q['noi_dung'],
-              'thu_tu': i + 1,
-            })
+            .insert(questionPayload)
             .select('id')
             .single();
 
         final String cauHoiId = questionRes['id'].toString();
         final core.List<core.Map<String, dynamic>> options =
-            core.List<core.Map<String, dynamic>>.from(q['options'] as core.List);
+            core.List<core.Map<String, dynamic>>.from(
+              q['options'] as core.List,
+            );
 
-        final answersPayload = options.map((opt) {
+        final answersPayload = core.List.generate(options.length, (optIdx) {
+          final opt = options[optIdx];
           return {
             'cau_hoi_id': cauHoiId,
             'noi_dung': opt['noi_dung'],
-            'la_dap_an_dung': opt['is_correct'] == true,
+            'la_dung': opt['is_correct'] == true,
+            'thu_tu': optIdx + 1,
           };
-        }).toList();
+        });
 
         await _supabase.from('dap_an').insert(answersPayload);
       }

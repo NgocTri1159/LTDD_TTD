@@ -66,3 +66,6 @@ app.*.map.json
 .claude/
 __pycache__/
 *.exe
+# Widget Preview related
+.widget_preview/
+lib/build/

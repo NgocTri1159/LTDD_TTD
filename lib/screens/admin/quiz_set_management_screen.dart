@@ -80,8 +80,11 @@ Future<core.String?> pickAndUploadQuizImage(
   }
 }
 
-core.String normalizeVisibility(dynamic rawStatus) {
-  final val = (rawStatus ?? 'public').toString().trim().toLowerCase();
+core.String normalizeExamVisibility(core.Map<core.String, dynamic> item) {
+  if (item.containsKey('cong_khai') && item['cong_khai'] != null) {
+    return item['cong_khai'] == true ? 'public' : 'private';
+  }
+  final val = (item['trang_thai'] ?? 'public').toString().trim().toLowerCase();
   if (val == 'private' || val == 'rieng_tu' || val == 'draft') {
     return 'private';
   }
@@ -185,8 +188,9 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
         }
       } catch (_) {}
 
+      // Đọc danh sách từ bảng de_thi
       final setsRes = await _supabase
-          .from('bo_de')
+          .from('de_thi')
           .select()
           .order('ngay_tao', ascending: false);
 
@@ -194,12 +198,13 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
           .map((e) => core.Map<core.String, dynamic>.from(e as core.Map))
           .toList();
 
+      // Đếm số câu hỏi của từng đề theo cột de_thi_id
       try {
-        final qRes = await _supabase.from('cau_hoi').select('id, bo_de_id');
+        final qRes = await _supabase.from('cau_hoi').select('id, de_thi_id');
         final core.Map<core.String, int> countMap = {};
         for (final q in (qRes as core.List)) {
           if (q is core.Map) {
-            final setId = q['bo_de_id']?.toString() ?? '';
+            final setId = q['de_thi_id']?.toString() ?? '';
             if (setId.isNotEmpty) {
               countMap[setId] = (countMap[setId] ?? 0) + 1;
             }
@@ -207,9 +212,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
         }
         for (final s in loadedSets) {
           final id = s['id']?.toString() ?? '';
-          if (countMap.containsKey(id)) {
-            s['_computed_question_count'] = countMap[id];
-          }
+          s['_computed_question_count'] = countMap[id] ?? 0;
         }
       } catch (_) {}
 
@@ -289,10 +292,10 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
   core.List<core.Map<core.String, dynamic>> get _filteredQuizSets {
     return _quizSets.where((item) {
       final title =
-          (item['ten_bo_de'] ?? item['tieu_de'] ?? '').toString().toLowerCase();
+          (item['tieu_de'] ?? item['ten_bo_de'] ?? '').toString().toLowerCase();
       final subject = _getSubjectName(item);
       final creator = _getCreatorName(item).toLowerCase();
-      final visibility = normalizeVisibility(item['trang_thai']);
+      final visibility = normalizeExamVisibility(item);
 
       if (_selectedSubjectFilter != 'all' &&
           subject != _selectedSubjectFilter) {
@@ -316,7 +319,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
 
   Future<void> _deleteQuizSet(core.Map<core.String, dynamic> quizSet) async {
     final id = quizSet['id']?.toString() ?? '';
-    final title = (quizSet['ten_bo_de'] ?? quizSet['tieu_de'] ?? 'bộ đề này')
+    final title = (quizSet['tieu_de'] ?? quizSet['ten_bo_de'] ?? 'bộ đề này')
         .toString();
 
     final confirmed = await showDialog<bool>(
@@ -375,10 +378,28 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
     if (confirmed != true || id.isEmpty) return;
 
     try {
+      // Xóa đáp án -> câu hỏi -> đề thi
+      final qList = await _supabase
+          .from('cau_hoi')
+          .select('id')
+          .eq('de_thi_id', id);
+      final qIds = (qList as core.List)
+          .map((e) => (e as core.Map)['id']?.toString() ?? '')
+          .where((qid) => qid.isNotEmpty)
+          .toList();
+
+      if (qIds.isNotEmpty) {
+        try {
+          await _supabase.from('dap_an').delete().inFilter('cau_hoi_id', qIds);
+        } catch (_) {}
+      }
+
       try {
-        await _supabase.from('cau_hoi').delete().eq('bo_de_id', id);
+        await _supabase.from('cau_hoi').delete().eq('de_thi_id', id);
       } catch (_) {}
-      await _supabase.from('bo_de').delete().eq('id', id);
+
+      await _supabase.from('de_thi').delete().eq('id', id);
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -623,7 +644,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
   Widget _buildSummaryBar() {
     final total = _quizSets.length;
     final publicCount = _quizSets
-        .where((s) => normalizeVisibility(s['trang_thai']) == 'public')
+        .where((s) => normalizeExamVisibility(s) == 'public')
         .length;
     final privateCount = total - publicCount;
 
@@ -868,16 +889,16 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
 
   Widget _buildQuizSetCard(core.Map<core.String, dynamic> quizSet) {
     final title =
-        (quizSet['ten_bo_de'] ?? quizSet['tieu_de'] ?? 'Bộ đề chưa đặt tên')
+        (quizSet['tieu_de'] ?? quizSet['ten_bo_de'] ?? 'Bộ đề chưa đặt tên')
             .toString();
     final subject = _getSubjectName(quizSet);
     final questionCount = _getQuestionCount(quizSet);
     final creator = _getCreatorName(quizSet);
     final duration =
-        _formatDuration(quizSet['thoi_gian'] ?? quizSet['thoi_gian_lam_bai']);
+        _formatDuration(quizSet['thoi_gian_lam_bai'] ?? quizSet['thoi_gian']);
     final imageUrl =
         (quizSet['anh_bia_url'] ?? quizSet['hinh_anh'] ?? '').toString().trim();
-    final isPublic = normalizeVisibility(quizSet['trang_thai']) == 'public';
+    final isPublic = normalizeExamVisibility(quizSet) == 'public';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1349,7 +1370,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     if (widget.quizSet != null) {
       final qs = widget.quizSet!;
       _titleController.text =
-          (qs['ten_bo_de'] ?? qs['tieu_de'] ?? '').toString();
+          (qs['tieu_de'] ?? qs['ten_bo_de'] ?? '').toString();
       _descController.text = (qs['mo_ta'] ?? '').toString();
       _coverImageSource =
           (qs['anh_bia_url'] ?? qs['hinh_anh'] ?? '').toString().trim();
@@ -1363,12 +1384,19 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
           .trim();
       if (rawSub.isNotEmpty) {
         _selectedSubject = rawSub;
-      } else if (_subjectItems.isNotEmpty) {
-        _selectedSubject = _subjectItems.first;
+      } else {
+        final subId = (qs['mon_hoc_id'] ?? '').toString();
+        for (final s in widget.subjects) {
+          if (s['id']?.toString() == subId) {
+            _selectedSubject =
+                (s['ten_mon'] ?? s['ten'] ?? _selectedSubject).toString();
+            break;
+          }
+        }
       }
 
       final rawTime =
-          (qs['thoi_gian'] ?? qs['thoi_gian_lam_bai'] ?? '40:00').toString();
+          (qs['thoi_gian_lam_bai'] ?? qs['thoi_gian'] ?? '40:00').toString();
       if (rawTime.contains(':')) {
         _selectedDuration = rawTime;
       } else {
@@ -1380,7 +1408,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
             : '40:00';
       }
 
-      _selectedVisibility = normalizeVisibility(qs['trang_thai']);
+      _selectedVisibility = normalizeExamVisibility(qs);
       _loadQuestions();
     } else {
       _titleController.text = 'Bộ đề mới';
@@ -1397,24 +1425,133 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     super.dispose();
   }
 
+  core.Map<core.String, dynamic> _mapDbQuestionToUi(
+    core.Map<core.String, dynamic> q,
+  ) {
+    final rawAnswers = (q['dap_an'] as core.List?) ?? [];
+    core.String correctText = (q['dap_an_dung'] ?? '').toString();
+    final wrongList = <core.String>[];
+
+    if (rawAnswers.isNotEmpty) {
+      correctText = '';
+      for (final ans in rawAnswers) {
+        if (ans is core.Map) {
+          final text = ans['noi_dung']?.toString() ?? '';
+          final isRight = ans['la_dung'] == true ||
+              ans['la_dap_an_dung'] == true ||
+              ans['is_correct'] == true;
+          if (isRight && correctText.isEmpty) {
+            correctText = text;
+          } else {
+            wrongList.add(text);
+          }
+        }
+      }
+      if (correctText.isEmpty && wrongList.isNotEmpty) {
+        correctText = wrongList.removeAt(0);
+      }
+    } else {
+      if ((q['dap_an_sai_1'] ?? '').toString().isNotEmpty) {
+        wrongList.add(q['dap_an_sai_1'].toString());
+      }
+      if ((q['dap_an_sai_2'] ?? '').toString().isNotEmpty) {
+        wrongList.add(q['dap_an_sai_2'].toString());
+      }
+      if ((q['dap_an_sai_3'] ?? '').toString().isNotEmpty) {
+        wrongList.add(q['dap_an_sai_3'].toString());
+      }
+    }
+
+    while (wrongList.length < 3) {
+      wrongList.add('');
+    }
+
+    return {
+      if (q['id'] != null) 'id': q['id'],
+      'noi_dung': (q['noi_dung'] ?? q['cau_hoi'] ?? '').toString(),
+      'dap_an_dung': correctText,
+      'dap_an_sai_1': wrongList[0],
+      'dap_an_sai_2': wrongList[1],
+      'dap_an_sai_3': wrongList[2],
+      'hinh_anh_url': (q['hinh_anh_url'] ?? q['hinh_anh'] ?? '').toString(),
+    };
+  }
+
   Future<void> _loadQuestions() async {
     if (_quizSetId.isEmpty) return;
     setState(() => _isLoadingQuestions = true);
     try {
       final res = await _supabase
           .from('cau_hoi')
-          .select()
-          .eq('bo_de_id', _quizSetId);
+          .select('*, dap_an(*)')
+          .eq('de_thi_id', _quizSetId)
+          .order('thu_tu', ascending: true);
       if (!mounted) return;
       setState(() {
         _questions = (res as core.List)
-            .map((e) => core.Map<core.String, dynamic>.from(e as core.Map))
+            .map(
+              (e) => _mapDbQuestionToUi(
+                core.Map<core.String, dynamic>.from(e as core.Map),
+              ),
+            )
             .toList();
         _isLoadingQuestions = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoadingQuestions = false);
+    }
+  }
+
+  Future<void> _insertQuestionWithAnswersToDb({
+    required core.String deThiId,
+    required core.String monHocId,
+    required core.String? loaiCauHoiId,
+    required core.Map<core.String, dynamic> uiQuestion,
+    required int thuTu,
+  }) async {
+    final questionPayload = <core.String, dynamic>{
+      'de_thi_id': deThiId,
+      'mon_hoc_id': monHocId,
+      if (loaiCauHoiId != null) 'loai_cau_hoi_id': loaiCauHoiId,
+      'noi_dung': uiQuestion['noi_dung'],
+      if (uiQuestion['hinh_anh_url'] != null &&
+          uiQuestion['hinh_anh_url'].toString().trim().isNotEmpty)
+        'hinh_anh_url': uiQuestion['hinh_anh_url'].toString().trim(),
+      'thu_tu': thuTu,
+    };
+
+    final insertedQ = await _supabase
+        .from('cau_hoi')
+        .insert(questionPayload)
+        .select('id')
+        .single();
+    final cauHoiId = insertedQ['id'].toString();
+
+    final rawOptions = <core.Map<core.String, dynamic>>[
+      {
+        'noi_dung': (uiQuestion['dap_an_dung'] ?? '').toString().trim(),
+        'la_dung': true,
+      },
+      for (final key in ['dap_an_sai_1', 'dap_an_sai_2', 'dap_an_sai_3'])
+        if ((uiQuestion[key] ?? '').toString().trim().isNotEmpty)
+          {
+            'noi_dung': uiQuestion[key].toString().trim(),
+            'la_dung': false,
+          },
+    ];
+
+    final answersPayload = core.List.generate(rawOptions.length, (idx) {
+      return {
+        'cau_hoi_id': cauHoiId,
+        'noi_dung': rawOptions[idx]['noi_dung'],
+        'la_dung': rawOptions[idx]['la_dung'],
+        'thu_tu': idx + 1,
+      };
+    });
+
+    if (answersPayload.isNotEmpty) {
+      await _supabase.from('dap_an').insert(answersPayload);
     }
   }
 
@@ -1688,51 +1825,31 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
   Future<void> _importFromBank(
     core.List<core.Map<core.String, dynamic>> chosen,
   ) async {
+    final subjectId = _getSelectedSubjectId() ??
+        (widget.quizSet?['mon_hoc_id']?.toString() ?? '');
+    final qType = await _supabase
+        .from('loai_cau_hoi')
+        .select('id')
+        .limit(1)
+        .maybeSingle();
+    final loaiCauHoiId = qType?['id']?.toString();
+
     for (final q in chosen) {
-      final rawAnswers = (q['dap_an'] as core.List?) ?? [];
-      core.String correctText = '';
-      final wrongList = <core.String>[];
-
-      for (final ans in rawAnswers) {
-        if (ans is core.Map) {
-          final text = ans['noi_dung']?.toString() ?? '';
-          final isRight = ans['la_dap_an_dung'] == true ||
-              ans['is_correct'] == true ||
-              ans['dung_sai'] == true ||
-              ans['is_dung'] == true ||
-              ans['dung'] == true;
-          if (isRight && correctText.isEmpty) {
-            correctText = text;
-          } else {
-            wrongList.add(text);
-          }
-        }
-      }
-
-      if (correctText.isEmpty && wrongList.isNotEmpty) {
-        correctText = wrongList.removeAt(0);
-      }
-      while (wrongList.length < 3) {
-        wrongList.add('');
-      }
-
-      final newQuestion = <core.String, dynamic>{
-        'noi_dung': q['noi_dung']?.toString() ?? '',
-        'dap_an_dung': correctText,
-        'dap_an_sai_1': wrongList[0],
-        'dap_an_sai_2': wrongList[1],
-        'dap_an_sai_3': wrongList[2],
-        'hinh_anh_url': (q['hinh_anh_url'] ?? q['hinh_anh'] ?? '').toString(),
-      };
+      final mapped = _mapDbQuestionToUi(q)..remove('id');
 
       if (_isEditing && _quizSetId.isNotEmpty) {
         try {
-          newQuestion['bo_de_id'] = _quizSetId;
-          await _supabase.from('cau_hoi').insert(newQuestion);
+          await _insertQuestionWithAnswersToDb(
+            deThiId: _quizSetId,
+            monHocId: subjectId,
+            loaiCauHoiId: loaiCauHoiId,
+            uiQuestion: mapped,
+            thuTu: _questions.length + 1,
+          );
           _hasChanges = true;
         } catch (_) {}
       } else {
-        setState(() => _questions.add(newQuestion));
+        setState(() => _questions.add(mapped));
       }
     }
 
@@ -1765,34 +1882,78 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     try {
       final currentUid = FirebaseAuth.instance.currentUser?.uid;
       final seconds = _durationToSeconds(_selectedDuration);
-      final subjectId = _getSelectedSubjectId();
+      String? subjectId = _getSelectedSubjectId();
+
+      if (subjectId == null || subjectId == 'khac') {
+        final existingOther = await _supabase
+            .from('mon_hoc')
+            .select('id')
+            .ilike('ten_mon', _selectedSubject)
+            .limit(1)
+            .maybeSingle();
+        if (existingOther != null && existingOther['id'] != null) {
+          subjectId = existingOther['id'].toString();
+        } else {
+          final insertedSub = await _supabase
+              .from('mon_hoc')
+              .insert({'ten_mon': _selectedSubject})
+              .select('id')
+              .single();
+          subjectId = insertedSub['id'].toString();
+        }
+      }
 
       final payload = <core.String, dynamic>{
-        'ten_bo_de': title,
-        'chu_de': _selectedSubject,
-        'mon_hoc_id': ?subjectId,
-        'thoi_gian': seconds,
-        'trang_thai': _selectedVisibility,
-        'so_cau_hoi': _questions.length,
+        'tieu_de': title,
+        'mo_ta': _descController.text.trim(),
+        'mon_hoc_id': subjectId,
+        'cong_khai': _selectedVisibility == 'public',
+        'trang_thai': 'da_xuat_ban',
         'anh_bia_url':
             _coverImageSource.isNotEmpty ? _coverImageSource : null,
       };
 
+      core.String targetDeThiId = _quizSetId;
+
       if (_isEditing && _quizSetId.isNotEmpty) {
-        await _supabase.from('bo_de').update(payload).eq('id', _quizSetId);
+        await _supabase.from('de_thi').update(payload).eq('id', _quizSetId);
       } else {
         if (currentUid != null) {
           payload['nguoi_tao_id'] = currentUid;
         }
         final inserted =
-            await _supabase.from('bo_de').insert(payload).select().single();
-        final newId = inserted['id']?.toString() ?? '';
+            await _supabase.from('de_thi').insert(payload).select().single();
+        targetDeThiId = inserted['id']?.toString() ?? '';
 
-        for (final q in _questions) {
-          final qData = core.Map<core.String, dynamic>.from(q)
-            ..remove('id')
-            ..['bo_de_id'] = newId;
-          await _supabase.from('cau_hoi').insert(qData);
+        final qType = await _supabase
+            .from('loai_cau_hoi')
+            .select('id')
+            .limit(1)
+            .maybeSingle();
+        final loaiCauHoiId = qType?['id']?.toString();
+
+        for (int i = 0; i < _questions.length; i++) {
+          await _insertQuestionWithAnswersToDb(
+            deThiId: targetDeThiId,
+            monHocId: subjectId,
+            loaiCauHoiId: loaiCauHoiId,
+            uiQuestion: _questions[i],
+            thuTu: i + 1,
+          );
+        }
+      }
+
+      if (targetDeThiId.isNotEmpty) {
+        try {
+          await _supabase
+              .from('de_thi')
+              .update({'thoi_gian_lam_bai': seconds}).eq('id', targetDeThiId);
+        } catch (_) {
+          try {
+            await _supabase
+                .from('de_thi')
+                .update({'thoi_gian': seconds}).eq('id', targetDeThiId);
+          } catch (_) {}
         }
       }
 
@@ -1839,14 +2000,57 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
 
     if (_isEditing && _quizSetId.isNotEmpty) {
       try {
-        final dbPayload = core.Map<core.String, dynamic>.from(result)
-          ..['bo_de_id'] = _quizSetId;
         final qId = question?['id']?.toString() ?? '';
+        final subjectId = _getSelectedSubjectId() ??
+            (widget.quizSet?['mon_hoc_id']?.toString() ?? '');
+        final qType = await _supabase
+            .from('loai_cau_hoi')
+            .select('id')
+            .limit(1)
+            .maybeSingle();
+        final loaiCauHoiId = qType?['id']?.toString();
+
         if (qId.isNotEmpty) {
-          await _supabase.from('cau_hoi').update(dbPayload).eq('id', qId);
+          await _supabase.from('cau_hoi').update({
+            'noi_dung': result['noi_dung'],
+            'hinh_anh_url': result['hinh_anh_url'],
+          }).eq('id', qId);
+
+          await _supabase.from('dap_an').delete().eq('cau_hoi_id', qId);
+
+          final rawOptions = <core.Map<core.String, dynamic>>[
+            {
+              'noi_dung': (result['dap_an_dung'] ?? '').toString().trim(),
+              'la_dung': true,
+            },
+            for (final key in ['dap_an_sai_1', 'dap_an_sai_2', 'dap_an_sai_3'])
+              if ((result[key] ?? '').toString().trim().isNotEmpty)
+                {
+                  'noi_dung': result[key].toString().trim(),
+                  'la_dung': false,
+                },
+          ];
+
+          final answersPayload = core.List.generate(rawOptions.length, (idx) {
+            return {
+              'cau_hoi_id': qId,
+              'noi_dung': rawOptions[idx]['noi_dung'],
+              'la_dung': rawOptions[idx]['la_dung'],
+              'thu_tu': idx + 1,
+            };
+          });
+
+          if (answersPayload.isNotEmpty) {
+            await _supabase.from('dap_an').insert(answersPayload);
+          }
         } else {
-          dbPayload.remove('id');
-          await _supabase.from('cau_hoi').insert(dbPayload);
+          await _insertQuestionWithAnswersToDb(
+            deThiId: _quizSetId,
+            monHocId: subjectId,
+            loaiCauHoiId: loaiCauHoiId,
+            uiQuestion: result,
+            thuTu: _questions.length + 1,
+          );
         }
         _hasChanges = true;
         await _loadQuestions();
@@ -1873,6 +2077,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
 
     if (_isEditing && qId.isNotEmpty) {
       try {
+        try {
+          await _supabase.from('dap_an').delete().eq('cau_hoi_id', qId);
+        } catch (_) {}
         await _supabase.from('cau_hoi').delete().eq('id', qId);
         _hasChanges = true;
       } catch (_) {}
@@ -2081,8 +2288,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                   Icon(
                     Icons.public_rounded,
                     size: 20,
-                    color:
-                        isPublic ? const Color(0xFF16A34A) : mutedText,
+                    color: isPublic ? const Color(0xFF16A34A) : mutedText,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -2132,8 +2338,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                   Icon(
                     Icons.lock_outline_rounded,
                     size: 20,
-                    color:
-                        !isPublic ? const Color(0xFFD97706) : mutedText,
+                    color: !isPublic ? const Color(0xFFD97706) : mutedText,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

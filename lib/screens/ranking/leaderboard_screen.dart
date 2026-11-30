@@ -62,7 +62,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
             'id, email, ho_ten, ten_hien_thi, anh_dai_dien_url, anh_dai_dien, '
             'cap_do, diem_kinh_nghiem, diem_rank, hang',
           )
-          .eq('trang_thai', true)
+          .eq('trang_thai', 'active')
           .order('diem_rank', ascending: false)
           .order('cap_do', ascending: false)
           .limit(50);
@@ -73,7 +73,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
             'id, email, ho_ten, ten_hien_thi, anh_dai_dien_url, anh_dai_dien, '
             'cap_do, diem_kinh_nghiem, diem_rank, hang',
           )
-          .eq('trang_thai', true)
+          .eq('trang_thai', 'active')
           .order('cap_do', ascending: false)
           .order('diem_kinh_nghiem', ascending: false)
           .limit(50);

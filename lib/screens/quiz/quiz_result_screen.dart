@@ -3,11 +3,12 @@ import '../../models/attempt_detail_model.dart';
 import '../../models/exam_model.dart';
 import '../../models/question_model.dart';
 import '../../models/quiz_submission_result_model.dart';
+import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
 import 'quiz_review_screen.dart';
 import 'quiz_taking_screen.dart';
 
-class QuizResultScreen extends StatelessWidget {
+class QuizResultScreen extends StatefulWidget {
   final String? examId;
   final ExamModel? exam;
   final String? gameModeId;
@@ -31,6 +32,13 @@ class QuizResultScreen extends StatelessWidget {
     this.onRetry,
   });
 
+  @override
+  State<QuizResultScreen> createState() => _QuizResultScreenState();
+}
+
+class _QuizResultScreenState extends State<QuizResultScreen> {
+  bool _isRetrying = false;
+
   String _formatDuration(int totalSeconds) {
     final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
     final secs = (totalSeconds % 60).toString().padLeft(2, '0');
@@ -38,47 +46,79 @@ class QuizResultScreen extends StatelessWidget {
   }
 
   String _formatScore() {
-    final s = result.totalScore;
+    final s = widget.result.totalScore;
     return s % 1 == 0 ? s.toInt().toString() : s.toStringAsFixed(1);
   }
 
-  void _handleRetry(BuildContext context) {
-    if (onRetry != null) {
-      onRetry!();
+  Future<void> _handleRetry() async {
+    if (_isRetrying) return;
+
+    if (widget.onRetry != null) {
+      widget.onRetry!();
       return;
     }
 
-    if (exam != null) {
+    if (widget.exam != null) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => QuizTakingScreen(
-            exam: exam!,
-            gameModeId: gameModeId,
+            exam: widget.exam!,
+            gameModeId: widget.gameModeId,
           ),
         ),
       );
       return;
     }
 
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Không tìm thấy thông tin đề thi để làm lại.'),
-          backgroundColor: const Color(0xFFE53935),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    final targetExamId = (widget.examId ?? '').trim();
+    if (targetExamId.isNotEmpty) {
+      setState(() => _isRetrying = true);
+      try {
+        final fetchedExam = await ExamService.getExamDetail(targetExamId);
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => QuizTakingScreen(
+              exam: fetchedExam,
+              gameModeId: widget.gameModeId,
+            ),
           ),
-        ),
-      );
+        );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isRetrying = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceFirst('Exception: ', ''),
+            ),
+            backgroundColor: const Color(0xFFE53935),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+      return;
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Không tìm thấy thông tin đề thi để làm lại.'),
+        backgroundColor: const Color(0xFFE53935),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
   }
 
-  void _openQuizReview(BuildContext context) {
-    final targetQuizId = (exam?.id ?? examId ?? '').trim();
+  void _openQuizReview() {
+    final targetQuizId = (widget.exam?.id ?? widget.examId ?? '').trim();
     if (targetQuizId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -98,15 +138,15 @@ class QuizResultScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => QuizReviewScreen(
           quizId: targetQuizId,
-          quizTitle: examTitle,
-          subjectName: subjectName,
-          totalQuestions: result.totalQuestions,
+          quizTitle: widget.examTitle,
+          subjectName: widget.subjectName,
+          totalQuestions: widget.result.totalQuestions,
         ),
       ),
     );
   }
 
-  void _showReviewModal(BuildContext context) {
+  void _showReviewModal() {
     const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
 
     showModalBottomSheet(
@@ -145,14 +185,14 @@ class QuizResultScreen extends StatelessWidget {
             ),
             Expanded(
               child: FutureBuilder<List<AttemptDetailModel>>(
-                future: QuizService.getAttemptReview(result.attemptId),
+                future: QuizService.getAttemptReview(widget.result.attemptId),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
                   final details = snapshot.data ?? [];
-                  if (details.isEmpty && fallbackQuestions.isEmpty) {
+                  if (details.isEmpty && widget.fallbackQuestions.isEmpty) {
                     return const Center(
                       child: Text('Không có dữ liệu chi tiết bài làm.'),
                     );
@@ -160,7 +200,7 @@ class QuizResultScreen extends StatelessWidget {
 
                   final itemCount = details.isNotEmpty
                       ? details.length
-                      : fallbackQuestions.length;
+                      : widget.fallbackQuestions.length;
 
                   return ListView.builder(
                     controller: scrollController,
@@ -180,8 +220,9 @@ class QuizResultScreen extends StatelessWidget {
                             .toSet();
                         isRight = detail.laDung ?? false;
                       } else {
-                        question = fallbackQuestions[index];
-                        chosenIds = fallbackSelectedAnswers[question.id] ?? {};
+                        question = widget.fallbackQuestions[index];
+                        chosenIds =
+                            widget.fallbackSelectedAnswers[question.id] ?? {};
                         final correctIds = question.danhSachDapAn
                             .where((a) => a.laDung)
                             .map((a) => a.id)
@@ -350,7 +391,9 @@ class QuizResultScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                result.isOverdue ? 'Đã hết giờ làm bài!' : 'Bạn đã hoàn thành!',
+                widget.result.isOverdue
+                    ? 'Đã hết giờ làm bài!'
+                    : 'Bạn đã hoàn thành!',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 26,
@@ -360,7 +403,7 @@ class QuizResultScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                examTitle,
+                widget.examTitle,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -404,7 +447,7 @@ class QuizResultScreen extends StatelessWidget {
                           iconColor: const Color(0xFF10B981),
                           label: 'Số câu đúng',
                           value:
-                              '${result.correctCount}/${result.totalQuestions}',
+                              '${widget.result.correctCount}/${widget.result.totalQuestions}',
                         ),
                       ),
                       VerticalDivider(
@@ -417,7 +460,8 @@ class QuizResultScreen extends StatelessWidget {
                           icon: Icons.access_time_filled_rounded,
                           iconColor: const Color(0xFF3B82F6),
                           label: 'Thời gian hoàn thành',
-                          value: _formatDuration(result.timeSpentSeconds),
+                          value:
+                              _formatDuration(widget.result.timeSpentSeconds),
                         ),
                       ),
                     ],
@@ -437,7 +481,7 @@ class QuizResultScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(25),
                     ),
                   ),
-                  onPressed: () => _showReviewModal(context),
+                  onPressed: _showReviewModal,
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -470,7 +514,7 @@ class QuizResultScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(25),
                     ),
                   ),
-                  onPressed: () => _openQuizReview(context),
+                  onPressed: _openQuizReview,
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -502,16 +546,28 @@ class QuizResultScreen extends StatelessWidget {
                           backgroundColor: const Color(0xFFEEF2FF),
                           foregroundColor: const Color(0xFF5552E8),
                           elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(25),
                           ),
                         ),
-                        onPressed: () => _handleRetry(context),
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        onPressed: _isRetrying ? null : _handleRetry,
+                        icon: _isRetrying
+                            ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF5552E8),
+                                ),
+                              )
+                            : const Icon(Icons.refresh_rounded, size: 19),
                         label: const Text(
                           'Làm lại',
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -527,6 +583,7 @@ class QuizResultScreen extends StatelessWidget {
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF1E293B),
                           elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(25),
                           ),
@@ -535,11 +592,13 @@ class QuizResultScreen extends StatelessWidget {
                           Navigator.of(context)
                               .popUntil((route) => route.isFirst);
                         },
-                        icon: const Icon(Icons.home_rounded, size: 20),
+                        icon: const Icon(Icons.home_rounded, size: 19),
                         label: const Text(
-                          'Trang chính',
+                          'Trang chủ',
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
