@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../main.dart';
 import '../../services/auth_service.dart';
 import '../../services/role_service.dart';
+import '../../services/session_guard_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'admin_question_screen.dart';
@@ -42,7 +44,14 @@ class AdminScreen extends StatelessWidget {
     );
 
     if (confirmed == true) {
+      await SessionGuardService.instance.stopSession();
       await AuthService().logout();
+      if (!context.mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
+      );
     }
   }
 

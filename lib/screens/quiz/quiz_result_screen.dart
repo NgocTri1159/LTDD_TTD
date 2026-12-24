@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/attempt_detail_model.dart';
 import '../../models/exam_model.dart';
 import '../../models/question_model.dart';
@@ -14,6 +17,8 @@ class QuizResultScreen extends StatefulWidget {
   final String? gameModeId;
   final String examTitle;
   final String? subjectName;
+  final String? roomId;
+  final String? roomTitle;
   final QuizSubmissionResultModel result;
   final List<QuestionModel> fallbackQuestions;
   final Map<String, Set<String>> fallbackSelectedAnswers;
@@ -26,6 +31,8 @@ class QuizResultScreen extends StatefulWidget {
     this.gameModeId,
     required this.examTitle,
     this.subjectName,
+    this.roomId,
+    this.roomTitle,
     required this.result,
     this.fallbackQuestions = const [],
     this.fallbackSelectedAnswers = const {},
@@ -38,6 +45,324 @@ class QuizResultScreen extends StatefulWidget {
 
 class _QuizResultScreenState extends State<QuizResultScreen> {
   bool _isRetrying = false;
+
+  // Dữ liệu so sánh kết quả đối đầu trong phòng
+  final SupabaseClient _supabase = Supabase.instance.client;
+  RealtimeChannel? _matchResultChannel;
+  Timer? _pollTimer;
+  List<Map<String, dynamic>> _roomStandings = [];
+  bool _isLoadingMatchResult = false;
+  String? _matchResultError;
+
+  String get _currentUid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  bool get _hasRoom => (widget.roomId ?? '').trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasRoom) {
+      _loadRoomMatchStandings();
+      _subscribeRoomMatchStandings();
+      _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        final hasOpponent = _roomStandings.any((p) => p['isMe'] != true);
+        final allFinished = hasOpponent &&
+            _roomStandings.every((p) => p['finished'] == true);
+        if (allFinished) {
+          _pollTimer?.cancel();
+          return;
+        }
+        if (mounted) _loadRoomMatchStandings(silent: true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    if (_matchResultChannel != null) {
+      _supabase.removeChannel(_matchResultChannel!);
+      _matchResultChannel = null;
+    }
+    super.dispose();
+  }
+
+  void _subscribeRoomMatchStandings() {
+    final targetExamId = (widget.examId ?? widget.exam?.id ?? '').trim();
+    if (!_hasRoom || targetExamId.isEmpty) return;
+
+    _matchResultChannel = _supabase
+        .channel('match_result:${widget.roomId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'lan_lam_bai',
+          callback: (_) {
+            if (mounted) _loadRoomMatchStandings();
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _loadRoomMatchStandings({bool silent = false}) async {
+    final roomId = (widget.roomId ?? '').trim();
+    final targetExamId = (widget.examId ?? widget.exam?.id ?? '').trim();
+    if (roomId.isEmpty || targetExamId.isEmpty) return;
+
+    if (mounted && !silent) {
+      setState(() {
+        _isLoadingMatchResult = true;
+        _matchResultError = null;
+      });
+    }
+
+    try {
+      DateTime? roomCreatedAt;
+      try {
+        final roomRow = await _supabase
+            .from('phong_thi')
+            .select('ngay_tao')
+            .eq('id', roomId)
+            .maybeSingle();
+        if (roomRow?['ngay_tao'] != null) {
+          roomCreatedAt = DateTime.tryParse(roomRow!['ngay_tao'].toString());
+        }
+      } catch (_) {}
+
+      final membersRes = await _supabase
+          .from('thanh_vien_phong')
+          .select('nguoi_dung_id, nguoi_dung:nguoi_dung_id(*)')
+          .eq('phong_id', roomId);
+
+      final members = List<Map<String, dynamic>>.from(membersRes as List);
+      final standings = <Map<String, dynamic>>[];
+
+      for (final m in members) {
+        final uid = (m['nguoi_dung_id'] ?? '').toString();
+        final profile = m['nguoi_dung'] is Map
+            ? Map<String, dynamic>.from(m['nguoi_dung'] as Map)
+            : <String, dynamic>{};
+        final rawName =
+            (profile['ten_hien_thi'] ?? profile['ho_ten'] ?? '')
+                .toString()
+                .trim();
+        final email = (profile['email'] ?? '').toString().trim();
+        final name = uid == _currentUid
+            ? 'Bạn'
+            : (rawName.isNotEmpty
+                ? rawName
+                : (email.contains('@') ? email.split('@').first : 'Đối thủ'));
+
+        int? correctCount;
+        int? totalQuestions;
+        int? timeSpent;
+        bool finished = false;
+
+        if (uid == _currentUid) {
+          correctCount = widget.result.correctCount;
+          totalQuestions = widget.result.totalQuestions;
+          timeSpent = widget.result.timeSpentSeconds;
+          finished = true;
+        } else {
+          final attemptRows = await _supabase
+              .from('lan_lam_bai')
+              .select(
+                'so_cau_dung, tong_so_cau, thoi_gian_lam_bai_giay, trang_thai, bat_dau_luc, ket_thuc_luc',
+              )
+              .eq('nguoi_dung_id', uid)
+              .eq('de_thi_id', targetExamId)
+              .order('bat_dau_luc', ascending: false)
+              .limit(5);
+
+          for (final raw in (attemptRows as List)) {
+            final row = Map<String, dynamic>.from(raw as Map);
+            final status = (row['trang_thai'] ?? '').toString();
+            final startedAt = row['bat_dau_luc'] != null
+                ? DateTime.tryParse(row['bat_dau_luc'].toString())
+                : null;
+            final isAfterRoom = roomCreatedAt == null ||
+                startedAt == null ||
+                !startedAt.isBefore(
+                  roomCreatedAt.subtract(const Duration(minutes: 5)),
+                );
+            if ((status == 'hoan_thanh' || status == 'qua_gio') &&
+                isAfterRoom) {
+              correctCount = (row['so_cau_dung'] as num?)?.toInt() ?? 0;
+              totalQuestions = (row['tong_so_cau'] as num?)?.toInt() ??
+                  widget.result.totalQuestions;
+              timeSpent = (row['thoi_gian_lam_bai_giay'] as num?)?.toInt() ?? 0;
+              finished = true;
+              break;
+            }
+          }
+        }
+
+        standings.add({
+          'uid': uid,
+          'name': name,
+          'isMe': uid == _currentUid,
+          'finished': finished,
+          'correctCount': correctCount,
+          'totalQuestions': totalQuestions ?? widget.result.totalQuestions,
+          'timeSpent': timeSpent,
+        });
+      }
+
+      standings.sort((a, b) {
+        final af = a['finished'] == true;
+        final bf = b['finished'] == true;
+        if (af && !bf) return -1;
+        if (!af && bf) return 1;
+        final ac = (a['correctCount'] as int?) ?? -1;
+        final bc = (b['correctCount'] as int?) ?? -1;
+        if (ac != bc) return bc.compareTo(ac);
+        final at = (a['timeSpent'] as int?) ?? 999999;
+        final bt = (b['timeSpent'] as int?) ?? 999999;
+        return at.compareTo(bt);
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _roomStandings = standings;
+        _isLoadingMatchResult = false;
+        _matchResultError = null;
+      });
+    } catch (e) {
+      debugPrint('LOAD MATCH STANDINGS ERROR: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingMatchResult = false;
+          _matchResultError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Widget _buildMatchResultCard() {
+    if (!_hasRoom) return const SizedBox.shrink();
+
+    final finishedPlayers =
+        _roomStandings.where((p) => p['finished'] == true).toList();
+    final hasOpponent = _roomStandings.any((p) => p['isMe'] != true);
+    final allFinished =
+        hasOpponent && finishedPlayers.length == _roomStandings.length;
+
+    String bannerText = 'Đang chờ đối thủ hoàn thành...';
+    Color bannerColor = const Color(0xFFFFB72B);
+    if (_matchResultError != null && _roomStandings.isEmpty) {
+      bannerText = 'Không thể tải kết quả đối đầu';
+      bannerColor = const Color(0xFFEF4444);
+    } else if (_isLoadingMatchResult && _roomStandings.isEmpty) {
+      bannerText = 'Đang cập nhật kết quả trận đấu...';
+    } else if (allFinished && _roomStandings.length >= 2) {
+      final first = _roomStandings[0];
+      final second = _roomStandings[1];
+      final c1 = (first['correctCount'] as int?) ?? 0;
+      final c2 = (second['correctCount'] as int?) ?? 0;
+      final t1 = (first['timeSpent'] as int?) ?? 0;
+      final t2 = (second['timeSpent'] as int?) ?? 0;
+      if (c1 == c2) {
+        if (t1 == t2) {
+          bannerText = 'HÒA NHAU! ($c1 câu đúng)';
+          bannerColor = const Color(0xFF38BDF8);
+        } else if (first['isMe'] == true) {
+          bannerText = 'CHIẾN THẮNG! Bằng câu, nhanh hơn ${t2 - t1}s';
+          bannerColor = const Color(0xFF22C55E);
+        } else {
+          bannerText = '${first['name']} THẮNG (nhanh hơn ${t2 - t1}s)';
+          bannerColor = const Color(0xFFEF4444);
+        }
+      } else if (first['isMe'] == true) {
+        bannerText = 'CHIẾN THẮNG! Bạn thắng ${c1 - c2} câu';
+        bannerColor = const Color(0xFF22C55E);
+      } else {
+        bannerText = '${first['name']} THẮNG (${c1 - c2} câu)';
+        bannerColor = const Color(0xFFEF4444);
+      }
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: bannerColor,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              bannerText,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          if (_matchResultError != null && _roomStandings.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              _matchResultError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            ),
+          ],
+          const SizedBox(height: 10),
+          ..._roomStandings.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final p = entry.value;
+            final finished = p['finished'] == true;
+            final isMe = p['isMe'] == true;
+            final t = (p['timeSpent'] as int?) ?? 0;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    finished ? '#${idx + 1}' : '…',
+                    style: const TextStyle(
+                      color: Color(0xFFFFD54F),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      p['name'].toString(),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: isMe ? FontWeight.w800 : FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    finished
+                        ? '${p['correctCount']}/${p['totalQuestions']} câu • ${_formatDuration(t)}'
+                        : 'Đang làm bài...',
+                    style: TextStyle(
+                      color: finished ? const Color(0xFFDCE0FF) : Colors.white70,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 
   String _formatDuration(int totalSeconds) {
     final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
@@ -410,7 +735,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                   color: Colors.white.withValues(alpha: 0.85),
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 18),
+              _buildMatchResultCard(),
               Container(
                 padding:
                     const EdgeInsets.symmetric(vertical: 20, horizontal: 8),

@@ -4,6 +4,23 @@ import 'package:material_ui/material_ui.dart';
 /// Design System chính thức của QuizMaster.
 class AppTheme {
   // ===========================================================================
+  // THEME MODE CONTROLLER
+  // ===========================================================================
+  static final ValueNotifier<ThemeMode> themeModeNotifier =
+      ValueNotifier<ThemeMode>(ThemeMode.light);
+
+  static String get themeModeLabel {
+    switch (themeModeNotifier.value) {
+      case ThemeMode.dark:
+        return 'Tối';
+      case ThemeMode.system:
+        return 'Hệ thống';
+      case ThemeMode.light:
+        return 'Sáng';
+    }
+  }
+
+  // ===========================================================================
   // FONT FAMILY
   // ===========================================================================
   static const String fontFamily = 'BeVietnamPro';
@@ -404,6 +421,138 @@ class AppTheme {
 
           return const IconThemeData(color: textMuted, size: 24);
         }),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // DARK COLORS
+  // ===========================================================================
+  static const Color darkBackground = Color(0xFF111320);
+  static const Color darkSurface = Color(0xFF1B1E30);
+  static const Color darkCardBorder = Color(0xFF2B304A);
+  static const Color darkTextPrimary = Color(0xFFF3F4FA);
+  static const Color darkTextSecondary = Color(0xFFB1B6CE);
+  static const Color darkTextMuted = Color(0xFF7F85A3);
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      fontFamily: fontFamily,
+      scaffoldBackgroundColor: darkBackground,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primary,
+        brightness: Brightness.dark,
+        primary: primaryLight,
+        onPrimary: textWhite,
+        primaryContainer: const Color(0xFF2A2E66),
+        onPrimaryContainer: darkTextPrimary,
+        secondary: interact,
+        onSecondary: textPrimary,
+        surface: darkSurface,
+        onSurface: darkTextPrimary,
+        error: error,
+        onError: textWhite,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: darkBackground,
+        foregroundColor: darkTextPrimary,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: darkTextPrimary,
+        ),
+        iconTheme: IconThemeData(color: darkTextPrimary),
+      ),
+      cardTheme: CardThemeData(
+        color: darkSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadiusMedium,
+          side: const BorderSide(color: darkCardBorder),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: textWhite,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: borderRadiusMedium),
+          textStyle: button,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primaryLight,
+          side: const BorderSide(color: primaryLight, width: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: borderRadiusMedium),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primaryLight,
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkSurface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        hintStyle: bodyMedium.copyWith(color: darkTextMuted),
+        border: OutlineInputBorder(
+          borderRadius: borderRadiusMedium,
+          borderSide: const BorderSide(color: darkCardBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: borderRadiusMedium,
+          borderSide: const BorderSide(color: darkCardBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: borderRadiusMedium,
+          borderSide: const BorderSide(color: primaryLight, width: 1.8),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkSurface,
+        elevation: 10,
+        shape: RoundedRectangleBorder(borderRadius: borderRadiusLarge),
+        titleTextStyle: titleLarge.copyWith(color: darkTextPrimary),
+        contentTextStyle: bodyMedium.copyWith(color: darkTextSecondary),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: darkSurface,
+        modalBackgroundColor: darkSurface,
+        elevation: 16,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(radiusLarge),
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF282C45),
+        contentTextStyle: bodyMedium.copyWith(color: textWhite),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: borderRadiusSmall),
       ),
     );
   }

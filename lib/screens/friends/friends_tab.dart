@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../../services/notification_service.dart';
 import '../../services/rank_service.dart';
+import '../../theme/app_theme.dart';
+import '../chat/friend_chat_screen.dart';
 
 class FriendsTab extends StatefulWidget {
   const FriendsTab({super.key});
@@ -247,6 +249,39 @@ class _FriendsTabState extends State<FriendsTab>
     }
   }
 
+  Future<void> _confirmAndRemoveFriend(
+    dynamic relationId,
+    String friendName,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Hủy kết bạn?'),
+        content: Text(
+          'Bạn có chắc chắn muốn xóa $friendName khỏi danh sách bạn bè?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa bạn'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _removeRelation(relationId, 'Đã hủy kết bạn.');
+    }
+  }
+
   Future<void> _removeRelation(dynamic relationId, String message) async {
     try {
       await _supabase.from('ket_ban').delete().eq('id', relationId);
@@ -261,6 +296,8 @@ class _FriendsTabState extends State<FriendsTab>
   @override
   Widget build(BuildContext context) {
     final incomingCount = _incomingRequests.length;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
 
     return SafeArea(
       child: Center(
@@ -269,19 +306,19 @@ class _FriendsTabState extends State<FriendsTab>
           child: Column(
             children: [
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Bạn bè',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: darkText,
+                  color: titleColor,
                 ),
               ),
               const SizedBox(height: 14),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
-                  color: cardLavender,
+                  color: isDark ? AppTheme.darkSurface : cardLavender,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: TabBar(
@@ -293,7 +330,7 @@ class _FriendsTabState extends State<FriendsTab>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   labelColor: Colors.white,
-                  unselectedLabelColor: darkText,
+                  unselectedLabelColor: titleColor,
                   labelStyle: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
@@ -419,19 +456,57 @@ class _FriendsTabState extends State<FriendsTab>
               (rel['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase();
           final friendEmail = sender == _myEmail ? receiver : sender;
           final profile = _userProfiles[friendEmail];
+          final displayName =
+              (profile?['ten_hien_thi'] ?? '').toString().trim().isNotEmpty
+                  ? profile!['ten_hien_thi'].toString().trim()
+                  : friendEmail.split('@').first;
+          final avatarUrl = (profile?['anh_dai_dien'] ?? '').toString().trim();
+          final rank = (profile?['hang'] ?? 'ĐỒNG').toString().toUpperCase();
 
-          return _buildUserCard(
-            email: friendEmail,
-            profile: profile,
-            trailing: IconButton(
-              tooltip: 'Hủy kết bạn',
-              icon: const Icon(
-                Icons.person_remove_outlined,
-                color: Color(0xFFE53935),
-                size: 21,
+          void openChat() {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => FriendChatScreen(
+                  friendEmail: friendEmail,
+                  friendName: displayName,
+                  friendAvatarUrl: avatarUrl,
+                  friendRank: rank,
+                ),
               ),
-              onPressed: () =>
-                  _removeRelation(rel['id'], 'Đã hủy kết bạn.'),
+            );
+          }
+
+          return InkWell(
+            onTap: openChat,
+            borderRadius: BorderRadius.circular(16),
+            child: _buildUserCard(
+              email: friendEmail,
+              profile: profile,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Nhắn tin',
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: primaryPurple,
+                      size: 21,
+                    ),
+                    onPressed: openChat,
+                  ),
+                  IconButton(
+                    tooltip: 'Hủy kết bạn',
+                    icon: const Icon(
+                      Icons.person_remove_outlined,
+                      color: Color(0xFFE53935),
+                      size: 21,
+                    ),
+                    onPressed: () =>
+                        _confirmAndRemoveFriend(rel['id'], displayName),
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -444,15 +519,46 @@ class _FriendsTabState extends State<FriendsTab>
     final requests = _incomingRequests;
 
     if (requests.isEmpty) {
-      return const Center(
-        child: Text(
-          'Không có lời mời kết bạn nào đang chờ.',
-          style: TextStyle(color: Colors.grey, fontSize: 14),
+      return RefreshIndicator(
+        color: primaryPurple,
+        onRefresh: () => _loadFriendData(),
+        child: ListView(
+          children: const [
+            SizedBox(height: 100),
+            Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.mark_email_read_outlined,
+                      size: 54,
+                      color: Colors.grey,
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'Không có lời mời kết bạn nào đang chờ',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    return ListView.separated(
+    return RefreshIndicator(
+      color: primaryPurple,
+      onRefresh: () => _loadFriendData(),
+      child: ListView.separated(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       itemCount: requests.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -494,6 +600,7 @@ class _FriendsTabState extends State<FriendsTab>
           ),
         );
       },
+    ),
     );
   }
 
@@ -652,12 +759,16 @@ class _FriendsTabState extends State<FriendsTab>
     final rank = (profile?['hang'] ?? 'ĐỒNG').toString().toUpperCase();
     final rankColor = RankService.getRankColor(rank);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppTheme.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8EAFA)),
+        border: Border.all(
+          color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE8EAFA),
+        ),
       ),
       child: Row(
         children: [
@@ -705,10 +816,10 @@ class _FriendsTabState extends State<FriendsTab>
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: darkText,
+                    color: isDark ? AppTheme.darkTextPrimary : darkText,
                   ),
                 ),
                 const SizedBox(height: 3),

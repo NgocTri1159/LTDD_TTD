@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
+import '../../main.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
@@ -14,17 +15,21 @@ import '../../screens/subject/subject_list_screen.dart';
 import '../../screens/setting/change_password_screen.dart';
 import '../../screens/profile/profile_screen.dart';
 import '../../screens/quiz/create_quiz_screen.dart';
-import '../../screens/quiz/quiz_taking_screen.dart';
+import '../../screens/room/challenge_matchmaking_screen.dart';
 import '../../screens/room/create_room_screen.dart';
 import '../../screens/room/room_list_screen.dart';
 import '../../screens/room/room_lobby_screen.dart';
 import '../../screens/ranking/leaderboard_screen.dart';
 import '../../screens/statistics/statistics_screen.dart';
 import '../../screens/history/quiz_history_screen.dart';
+import '../../models/game_mode_model.dart';
 import '../../models/subject_model.dart';
 import '../../services/subject_service.dart';
 import '../../screens/friends/friends_tab.dart';
+import '../../theme/app_theme.dart';
 import '../admin/admin_screen.dart';
+import '../quiz/create_bank_screen.dart';
+import '../quiz/game_mode_play_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool fromAdmin;
@@ -238,53 +243,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// 2. Thách đấu: Làm ngẫu nhiên 1 đề kiểm tra công khai đã xuất bản
+  /// 2. Thách đấu: Mở màn hình ghép trận 1vs1 có hiệu ứng tìm đối thủ & VS card
   Future<void> _handleRandomChallengeExam() async {
-    if (_isQuickMatching) return;
-    setState(() => _isQuickMatching = true);
-
-    try {
-      final exams = await ExamService.getPublishedExams(limit: 50);
-
-      // Ưu tiên chọn trong các đề có ít nhất 1 câu hỏi
-      final validExams =
-          exams.where((e) => (e.soLuongCauHoi ?? 0) > 0).toList();
-      final pool = validExams.isNotEmpty ? validExams : exams;
-
-      if (!mounted) return;
-
-      if (pool.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Hiện chưa có đề kiểm tra công khai nào trên hệ thống.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-
-      final randomExam = pool[_random.nextInt(pool.length)];
-
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => QuizTakingScreen(exam: randomExam),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.toString().replaceFirst('Exception: ', ''),
-          ),
-          backgroundColor: const Color(0xFFD32F2F),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isQuickMatching = false);
-    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ChallengeMatchmakingScreen(),
+      ),
+    );
   }
 
   /// 3. Xếp hạng: Top Rank & Top Cấp độ
@@ -814,12 +780,654 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature đang được phát triển.'),
-        behavior: SnackBarBehavior.floating,
+  void _openMoreFeaturesSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetText = isDark ? AppTheme.darkTextPrimary : darkText;
+    final subColor = isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+
+    final items = <core.Map<String, dynamic>>[
+      {
+        'title': 'Ngân hàng câu hỏi',
+        'subtitle': 'Tra cứu câu hỏi và đáp án theo môn học',
+        'icon': Icons.library_books_rounded,
+        'color': const Color(0xFF565CEB),
+        'bg': const Color(0xFFECEEFF),
+        'onTap': () {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const QuestionBankScreen()),
+          );
+        },
+      },
+      {
+        'title': 'Chế độ chơi đặc biệt',
+        'subtitle': 'Chớp Nhoáng, Sinh Tồn, Triệu Phú, 1vs1...',
+        'icon': Icons.sports_esports_rounded,
+        'color': const Color(0xFFF59E0B),
+        'bg': const Color(0xFFFFF3E0),
+        'onTap': () {
+          Navigator.pop(context);
+          _openGameModePickerSheet();
+        },
+      },
+      {
+        'title': 'Tất cả môn học',
+        'subtitle': 'Khám phá toàn bộ môn học và bộ đề',
+        'icon': Icons.grid_view_rounded,
+        'color': const Color(0xFF0288D1),
+        'bg': const Color(0xFFE1F5FE),
+        'onTap': () {
+          Navigator.pop(context);
+          _openAllSubjects();
+        },
+      },
+      {
+        'title': 'Lịch sử làm bài',
+        'subtitle': 'Xem lại kết quả và chi tiết các lần thi',
+        'icon': Icons.history_rounded,
+        'color': const Color(0xFF2E7D32),
+        'bg': const Color(0xFFE8F5E9),
+        'onTap': () {
+          Navigator.pop(context);
+          setState(() => _selectedIndex = 1);
+        },
+      },
+      {
+        'title': 'Bảng xếp hạng',
+        'subtitle': 'Top người chơi theo điểm Rank và Cấp độ',
+        'icon': Icons.military_tech_rounded,
+        'color': const Color(0xFF8B5CF6),
+        'bg': const Color(0xFFF3E5F5),
+        'onTap': () {
+          Navigator.pop(context);
+          _openLeaderboardScreen();
+        },
+      },
+      {
+        'title': 'Thống kê cá nhân',
+        'subtitle': 'Theo dõi tỷ lệ đúng và thời gian luyện tập',
+        'icon': Icons.bar_chart_rounded,
+        'color': const Color(0xFFEC4899),
+        'bg': const Color(0xFFFCE4EC),
+        'onTap': () {
+          Navigator.pop(context);
+          _openStatisticsScreen();
+        },
+      },
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Tiện ích & Chế độ chơi',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: sheetText,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...items.map((item) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    onTap: item['onTap'] as VoidCallback,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppTheme.darkBackground
+                            : const Color(0xFFF8F9FF),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark
+                              ? AppTheme.darkCardBorder
+                              : const Color(0xFFE8EAFA),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: item['bg'] as Color,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              item['icon'] as IconData,
+                              color: item['color'] as Color,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['title'] as String,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                    color: sheetText,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  item['subtitle'] as String,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: subColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: subColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGameModePickerSheet() async {
+    final selectedMode = await showModalBottomSheet<GameModeConfig>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
+        final subColor =
+            isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade400,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Chọn chế độ chơi',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hệ thống sẽ chọn ngẫu nhiên 1 bộ đề công khai để bắt đầu ngay',
+                    style: TextStyle(fontSize: 12.5, color: subColor),
+                  ),
+                  const SizedBox(height: 14),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: GameModeConfig.allModes.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, idx) {
+                        final mode = GameModeConfig.allModes[idx];
+                        return InkWell(
+                          onTap: () => Navigator.pop(ctx, mode),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppTheme.darkBackground
+                                  : const Color(0xFFF8F9FF),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isDark
+                                    ? AppTheme.darkCardBorder
+                                    : const Color(0xFFE8EAFA),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: mode.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(mode.icon, color: mode.color),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        mode.title,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14.5,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        mode.subtitle,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: subColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: mode.color,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selectedMode == null || !mounted) return;
+    setState(() => _isQuickMatching = true);
+
+    try {
+      final exams = await ExamService.getPublishedExams(limit: 50);
+      final validExams =
+          exams.where((e) => (e.soLuongCauHoi ?? 0) > 0).toList();
+      final pool = validExams.isNotEmpty ? validExams : exams;
+
+      if (pool.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Hiện chưa có đề thi công khai nào trên hệ thống.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      final chosenExam = pool[_random.nextInt(pool.length)];
+      final questions = await ExamService.getExamQuestions(chosenExam.id);
+
+      if (!mounted) return;
+      if (questions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đề thi được chọn hiện chưa có câu hỏi.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GameModePlayScreen(
+            modeType: selectedMode.type,
+            questions: questions,
+            quizId: chosenExam.id,
+            quizTitle: chosenExam.tieuDe,
+            subjectName: chosenExam.tenMonHoc,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isQuickMatching = false);
+    }
+  }
+
+  void _openThemeSelectorSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
+        final options = [
+          {
+            'mode': ThemeMode.light,
+            'title': 'Giao diện Sáng',
+            'subtitle': 'Nền sáng dịu mắt, phù hợp ban ngày',
+            'icon': Icons.light_mode_rounded,
+          },
+          {
+            'mode': ThemeMode.dark,
+            'title': 'Giao diện Tối',
+            'subtitle': 'Giảm chói mắt khi học tập ban đêm',
+            'icon': Icons.dark_mode_rounded,
+          },
+          {
+            'mode': ThemeMode.system,
+            'title': 'Theo hệ thống',
+            'subtitle': 'Tự động đồng bộ theo thiết bị',
+            'icon': Icons.brightness_auto_rounded,
+          },
+        ];
+
+        return ValueListenableBuilder<ThemeMode>(
+          valueListenable: AppTheme.themeModeNotifier,
+          builder: (_, currentMode, _) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade400,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Chọn giao diện',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ...options.map((opt) {
+                      final mode = opt['mode'] as ThemeMode;
+                      final selected = currentMode == mode;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () {
+                            AppTheme.themeModeNotifier.value = mode;
+                            Navigator.pop(ctx);
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? primaryPurple.withValues(alpha: 0.12)
+                                  : (isDark
+                                      ? AppTheme.darkBackground
+                                      : const Color(0xFFF8F9FF)),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: selected
+                                    ? primaryPurple
+                                    : (isDark
+                                        ? AppTheme.darkCardBorder
+                                        : const Color(0xFFE8EAFA)),
+                                width: selected ? 1.6 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  opt['icon'] as IconData,
+                                  color: selected ? primaryPurple : Colors.grey,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        opt['title'] as String,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        opt['subtitle'] as String,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? AppTheme.darkTextSecondary
+                                              : Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (selected)
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: primaryPurple,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openSupportSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
+        final subColor =
+            isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+
+        final faqs = [
+          {
+            'q': 'Làm sao để thi đấu cùng bạn bè?',
+            'a':
+                'Chọn "Tạo phòng" trên Trang chủ để nhận mã phòng 6 số, hoặc vào "DS phòng" để tham gia phòng đang chờ.',
+          },
+          {
+            'q': 'Cách tính điểm Rank (RP) & Cấp độ?',
+            'a':
+                'Hoàn thành bài thi và đạt kết quả cao sẽ tích lũy XP tăng cấp và điểm RP để thăng hạng từ Đồng đến Cao Thủ.',
+          },
+          {
+            'q': 'Tôi có thể tự tạo bộ đề riêng không?',
+            'a':
+                'Có! Chọn "Tạo bộ đề" trên Trang chủ, chọn câu hỏi từ ngân hàng hoặc tự thêm câu hỏi mới.',
+          },
+          {
+            'q': 'Cần hỗ trợ thêm?',
+            'a': 'Liên hệ đội ngũ QuizMaster qua email: support@quizmaster.vn',
+          },
+        ];
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: primaryPurple.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.support_agent_rounded,
+                        color: primaryPurple,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Trung tâm Hỗ trợ',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            'Hướng dẫn nhanh & Câu hỏi thường gặp',
+                            style: TextStyle(fontSize: 12.5, color: subColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                ...faqs.map((item) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppTheme.darkBackground
+                          : const Color(0xFFF8F9FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark
+                            ? AppTheme.darkCardBorder
+                            : const Color(0xFFE8EAFA),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item['q']!,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item['a']!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: subColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -860,6 +1468,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirm == true) {
       await SessionGuardService.instance.stopSession();
       await AuthService().logout();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
+      );
     }
   }
 
@@ -912,8 +1526,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: isDark ? AppTheme.darkBackground : backgroundColor,
       body: Stack(
         children: [
           IndexedStack(
@@ -973,6 +1589,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================
 
   Widget _buildHomePage() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headingColor = isDark ? AppTheme.darkTextPrimary : darkText;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth > 700;
@@ -1059,12 +1678,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ],
-                          const Text(
+                          Text(
                             'Chức năng chính',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: darkText,
+                              color: headingColor,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -1073,12 +1692,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Môn học',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: darkText,
+                                  color: headingColor,
                                 ),
                               ),
                               InkWell(
@@ -1128,7 +1747,11 @@ class _HomeScreenState extends State<HomeScreen> {
         22,
       ),
       decoration: const BoxDecoration(
-        color: primaryPurple,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [primaryPurple, Color(0xFF4348D1)],
+        ),
         borderRadius: BorderRadius.vertical(
           bottom: Radius.circular(28),
         ),
@@ -1366,7 +1989,7 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (feature['action'] == 'room_list') {
               _openRoomListScreen();
             } else {
-              _showComingSoon(feature['label'] as String);
+              _openMoreFeaturesSheet();
             }
           },
           borderRadius: BorderRadius.circular(16),
@@ -1392,10 +2015,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: darkText,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkTextPrimary
+                      : darkText,
                 ),
               ),
             ],
@@ -1566,10 +2191,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
-                      color: darkText,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.darkTextPrimary
+                          : darkText,
                     ),
                   ),
                 ],
@@ -1602,6 +2229,12 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================
 
   Widget _buildSettingsPage() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
+    final cardBg = isDark ? AppTheme.darkSurface : cardLavender;
+    final subColor =
+        isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1611,12 +2244,12 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Cài đặt',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: darkText,
+                    color: titleColor,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -1627,8 +2260,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: cardLavender,
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(18),
+                      border: isDark
+                          ? Border.all(color: AppTheme.darkCardBorder)
+                          : null,
                     ),
                     child: Row(
                       children: [
@@ -1643,18 +2279,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 userName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.bold,
-                                  color: darkText,
+                                  color: titleColor,
                                 ),
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 currentUser?.email ?? '',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF5D617A),
+                                  color: subColor,
                                 ),
                               ),
                             ],
@@ -1693,11 +2329,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
 
-                _buildSettingTile(
-                  icon: Icons.contrast_rounded,
-                  title: 'Giao diện',
-                  trailingText: 'Sáng',
-                  onTap: () => _showComingSoon('Giao diện'),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppTheme.themeModeNotifier,
+                  builder: (_, _, _) => _buildSettingTile(
+                    icon: Icons.contrast_rounded,
+                    title: 'Giao diện',
+                    trailingText: AppTheme.themeModeLabel,
+                    onTap: _openThemeSelectorSheet,
+                  ),
                 ),
                 _buildSettingTile(
                   icon: Icons.notifications_none_rounded,
@@ -1708,7 +2347,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildSettingTile(
                   icon: Icons.headset_mic_outlined,
                   title: 'Hỗ trợ',
-                  onTap: () => _showComingSoon('Hỗ trợ'),
+                  onTap: _openSupportSheet,
                 ),
                 _buildSettingTile(
                   icon: Icons.logout_rounded,
@@ -1737,16 +2376,21 @@ class _HomeScreenState extends State<HomeScreen> {
     bool isDanger = false,
     required VoidCallback onTap,
   }) {
-    final Color itemColor = isDanger ? const Color(0xFFE53935) : darkText;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color itemColor = isDanger
+        ? const Color(0xFFE53935)
+        : (isDark ? AppTheme.darkTextPrimary : darkText);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: isDark ? AppTheme.darkSurface : Colors.white,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFE8EAFA)),
+          side: BorderSide(
+            color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE8EAFA),
+          ),
         ),
         child: ListTile(
           leading: Icon(
@@ -1764,8 +2408,8 @@ class _HomeScreenState extends State<HomeScreen> {
           trailing: trailingText != null
               ? Text(
                   trailingText,
-                  style: const TextStyle(
-                    color: Colors.grey,
+                  style: TextStyle(
+                    color: isDark ? AppTheme.darkTextSecondary : Colors.grey,
                     fontSize: 13,
                   ),
                 )
@@ -1784,6 +2428,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================
 
   Widget _buildBottomNavigation() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final items = [
       {'icon': Icons.home_rounded, 'label': 'Trang chủ'},
       {'icon': Icons.history_rounded, 'label': 'Lịch sử'},
@@ -1793,9 +2438,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE8EAFA)),
+        color: isDark ? AppTheme.darkSurface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE8EAFA),
+          ),
         ),
         boxShadow: [
           BoxShadow(
@@ -1813,7 +2460,9 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: core.List.generate(items.length, (index) {
               final isSelected = _selectedIndex == index;
-              final Color color = isSelected ? accentOrange : darkText;
+              final Color color = isSelected
+                  ? accentOrange
+                  : (isDark ? AppTheme.darkTextSecondary : darkText);
 
               return Expanded(
                 child: InkWell(

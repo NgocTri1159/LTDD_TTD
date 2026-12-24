@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/exam_model.dart';
+import '../../widgets/chat/room_chat_sheet.dart';
 import '../quiz/quiz_taking_screen.dart';
 
 class RoomLobbyScreen extends StatefulWidget {
@@ -275,11 +276,17 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
       }
 
       final examModel = ExamModel.fromJson(examData);
+      final modeId = _room['che_do_choi_id']?.toString();
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => QuizTakingScreen(exam: examModel),
+          builder: (_) => QuizTakingScreen(
+            exam: examModel,
+            gameModeId: (modeId != null && modeId.isNotEmpty) ? modeId : null,
+            roomId: _roomId,
+            roomTitle: 'Phòng #$_roomCode',
+          ),
         ),
       );
     } catch (e) {
@@ -414,6 +421,19 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
             ),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                color: Colors.white,
+                size: 21,
+              ),
+              tooltip: 'Chat phòng thi',
+              onPressed: () => RoomChatSheet.show(
+                context,
+                roomId: _roomId,
+                roomTitle: 'Phòng #$_roomCode',
+              ),
+            ),
             IconButton(
               icon: const Icon(
                 Icons.share_rounded,

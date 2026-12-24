@@ -117,17 +117,18 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
           return _OptionReviewItem(
             id: id,
             content: (opt['noi_dung'] ?? opt['content'] ?? '').toString(),
-            isCorrect: opt['la_dap_an_dung'] == true ||
+            isCorrect: opt['la_dung'] == true ||
+                opt['la_dap_an_dung'] == true ||
                 opt['dung'] == true ||
                 opt['is_correct'] == true,
             isSelected: selectedIds.contains(id),
           );
         }).toList();
 
-        bool isCorrect = row['la_cau_dung'] == true || row['dung'] == true;
-        if (row['la_cau_dung'] == null &&
-            row['dung'] == null &&
-            options.isNotEmpty) {
+        final dynamic rawRowCorrect =
+            row['la_dung'] ?? row['la_cau_dung'] ?? row['dung'];
+        bool isCorrect = rawRowCorrect == true;
+        if (rawRowCorrect == null && options.isNotEmpty) {
           final correctIds =
               options.where((o) => o.isCorrect).map((o) => o.id).toSet();
           isCorrect = selectedIds.isNotEmpty &&

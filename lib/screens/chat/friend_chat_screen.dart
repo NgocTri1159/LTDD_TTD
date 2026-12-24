@@ -1,0 +1,513 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User;
+
+import '../../services/chat_service.dart';
+import '../../services/rank_service.dart';
+import '../../theme/app_theme.dart';
+
+class FriendChatScreen extends StatefulWidget {
+  final String friendEmail;
+  final String friendName;
+  final String? friendAvatarUrl;
+  final String? friendRank;
+
+  const FriendChatScreen({
+    super.key,
+    required this.friendEmail,
+    required this.friendName,
+    this.friendAvatarUrl,
+    this.friendRank,
+  });
+
+  @override
+  State<FriendChatScreen> createState() => _FriendChatScreenState();
+}
+
+class _FriendChatScreenState extends State<FriendChatScreen> {
+  static const Color primaryPurple = Color(0xFF565CEB);
+
+  final TextEditingController _inputController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  final List<Map<String, dynamic>> _messages = [];
+  RealtimeChannel? _channel;
+  bool _isLoading = true;
+  bool _isSending = false;
+  String? _errorMessage;
+
+  String get _myEmail =>
+      (FirebaseAuth.instance.currentUser?.email ?? '').trim().toLowerCase();
+
+  final List<String> _quickGreetings = const [
+    'Chào bạn! 👋',
+    'Làm 1 trận không? 🎮',
+    'Chúc bạn học tốt! 📚',
+    'Hay quá! 🔥',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _initChat();
+  }
+
+  @override
+  void dispose() {
+    ChatService.unsubscribe(_channel);
+    _inputController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initChat() async {
+    try {
+      final history = await ChatService.getFriendMessages(
+        myEmail: _myEmail,
+        friendEmail: widget.friendEmail,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(history);
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      _scrollToBottom(jump: true);
+
+      await ChatService.markFriendMessagesAsRead(
+        myEmail: _myEmail,
+        friendEmail: widget.friendEmail,
+      );
+
+      _channel = ChatService.subscribeFriendMessages(
+        myEmail: _myEmail,
+        friendEmail: widget.friendEmail,
+        onNewMessage: (msg) {
+          if (!mounted) return;
+          final id = msg['id']?.toString();
+          final alreadyExists =
+              id != null && _messages.any((m) => m['id']?.toString() == id);
+          if (alreadyExists) return;
+
+          setState(() => _messages.add(msg));
+          _scrollToBottom();
+
+          final sender =
+              (msg['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+          if (sender != _myEmail) {
+            ChatService.markFriendMessagesAsRead(
+              myEmail: _myEmail,
+              friendEmail: widget.friendEmail,
+            );
+          }
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  void _scrollToBottom({bool jump = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      final offset = _scrollController.position.maxScrollExtent;
+      if (jump) {
+        _scrollController.jumpTo(offset);
+      } else {
+        _scrollController.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _sendMessage([String? presetText]) async {
+    final text = (presetText ?? _inputController.text).trim();
+    if (text.isEmpty || _isSending) return;
+
+    if (presetText == null) _inputController.clear();
+    setState(() => _isSending = true);
+
+    try {
+      final inserted = await ChatService.sendFriendMessage(
+        senderEmail: _myEmail,
+        receiverEmail: widget.friendEmail,
+        content: text,
+      );
+
+      if (!mounted) return;
+      final id = inserted['id']?.toString();
+      final exists =
+          id != null && _messages.any((m) => m['id']?.toString() == id);
+      if (!exists) {
+        setState(() => _messages.add(inserted));
+        _scrollToBottom();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể gửi tin nhắn: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  String _formatTime(dynamic rawDate) {
+    if (rawDate == null) return '';
+    final parsed = DateTime.tryParse(rawDate.toString())?.toLocal();
+    if (parsed == null) return '';
+    final hh = parsed.hour.toString().padLeft(2, '0');
+    final mm = parsed.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
+    final surface = isDark ? AppTheme.darkSurface : Colors.white;
+    final textColor =
+        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
+    final subColor =
+        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
+    final borderColor =
+        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final avatarUrl = (widget.friendAvatarUrl ?? '').trim();
+    final rankLabel = (widget.friendRank ?? '').trim().toUpperCase();
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0.5,
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFD54F),
+                shape: BoxShape.circle,
+              ),
+              child: ClipOval(
+                child: avatarUrl.isNotEmpty
+                    ? Image.network(
+                        avatarUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Text(
+                            widget.friendName.isNotEmpty
+                                ? widget.friendName[0].toUpperCase()
+                                : 'P',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF282B78),
+                            ),
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Text(
+                          widget.friendName.isNotEmpty
+                              ? widget.friendName[0].toUpperCase()
+                              : 'P',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF282B78),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.friendName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      if (rankLabel.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RankService.getRankColor(rankLabel),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            rankLabel,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E1E2C),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          widget.friendEmail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: subColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: primaryPurple),
+                  )
+                : _errorMessage != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 46,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Chưa thể tải tin nhắn.\n${_errorMessage!}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: subColor, fontSize: 13.5),
+                              ),
+                              const SizedBox(height: 10),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _isLoading = true;
+                                    _errorMessage = null;
+                                  });
+                                  _initChat();
+                                },
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Thử lại'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : _messages.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.waving_hand_rounded,
+                                    size: 46,
+                                    color: primaryPurple,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Hãy gửi lời chào tới ${widget.friendName}!',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.center,
+                                    children: _quickGreetings.map((g) {
+                                      return ActionChip(
+                                        label: Text(g),
+                                        onPressed: () => _sendMessage(g),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                            itemCount: _messages.length,
+                            itemBuilder: (_, idx) {
+                              final msg = _messages[idx];
+                              final sender = (msg['nguoi_gui_email'] ?? '')
+                                  .toString()
+                                  .trim()
+                                  .toLowerCase();
+                              final isMe = sender == _myEmail;
+                              final timeText = _formatTime(msg['ngay_tao']);
+
+                              return Align(
+                                alignment: isMe
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  constraints: BoxConstraints(
+                                    maxWidth:
+                                        MediaQuery.of(context).size.width * 0.74,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isMe ? primaryPurple : surface,
+                                    borderRadius: BorderRadius.only(
+                                      topLeft: const Radius.circular(16),
+                                      topRight: const Radius.circular(16),
+                                      bottomLeft: Radius.circular(isMe ? 16 : 4),
+                                      bottomRight:
+                                          Radius.circular(isMe ? 4 : 16),
+                                    ),
+                                    border: isMe
+                                        ? null
+                                        : Border.all(color: borderColor),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: isMe
+                                        ? CrossAxisAlignment.end
+                                        : CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (msg['noi_dung'] ?? '').toString(),
+                                        style: TextStyle(
+                                          color: isMe ? Colors.white : textColor,
+                                          fontSize: 14.5,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                      if (timeText.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          timeText,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: isMe
+                                                ? Colors.white70
+                                                : subColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              8,
+              12,
+              MediaQuery.of(context).padding.bottom + 8,
+            ),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border(top: BorderSide(color: borderColor)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _inputController,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _sendMessage(),
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: 'Nhập tin nhắn...',
+                      filled: true,
+                      fillColor: bg,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: primaryPurple,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _isSending ? null : () => _sendMessage(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(11),
+                      child: _isSending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

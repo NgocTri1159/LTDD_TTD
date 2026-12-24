@@ -80,7 +80,8 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   }
 
   bool _isCorrectAnswer(core.Map ans) {
-    return ans['la_dap_an_dung'] == true ||
+    return ans['la_dung'] == true ||
+        ans['la_dap_an_dung'] == true ||
         ans['is_correct'] == true ||
         ans['dung_sai'] == true ||
         ans['is_dung'] == true ||
