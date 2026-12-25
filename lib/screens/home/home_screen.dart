@@ -8,6 +8,7 @@ import '../../main.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
+import '../../services/quiz_service.dart';
 import '../../services/role_service.dart';
 import '../../services/session_guard_service.dart';
 import '../../screens/subject/subject_detail_screen.dart';
@@ -58,6 +59,10 @@ class _HomeScreenState extends State<HomeScreen> {
   core.List<core.Map<String, dynamic>> _notifications = [];
   int get _unreadCount =>
       _notifications.where((n) => n['da_doc'] != true).length;
+
+  int _streakDays = 0;
+  int _todayCompleted = 0;
+  static const int _dailyGoal = 3;
 
   late Future<core.List<SubjectModel>> _subjectsFuture;
 
@@ -122,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _subjectsFuture = SubjectService.getAllSubjects();
     _checkAdminRole();
     _loadNotifications();
+    _loadStreakStats();
     _subscribeRealtimeNotifications();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -276,6 +282,158 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================
   // HỆ THỐNG THÔNG BÁO
   // =========================
+
+  Future<void> _loadStreakStats() async {
+    try {
+      final attempts = await QuizService.getUserAttempts(limit: 50);
+      final daySet = <DateTime>{};
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      int todayCount = 0;
+
+      for (final a in attempts) {
+        final dt = (a.ketThucLuc ?? a.batDauLuc)?.toLocal();
+        if (dt == null) continue;
+        final d = DateTime(dt.year, dt.month, dt.day);
+        daySet.add(d);
+        if (d == today) todayCount++;
+      }
+
+      int streak = 0;
+      DateTime cursor = daySet.contains(today)
+          ? today
+          : today.subtract(const Duration(days: 1));
+      while (daySet.contains(cursor)) {
+        streak++;
+        cursor = cursor.subtract(const Duration(days: 1));
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _streakDays = streak;
+        _todayCompleted = todayCount;
+      });
+    } catch (_) {
+      // Giữ giá trị hiện tại nếu chưa tải được lịch sử
+    }
+  }
+
+  Widget _buildStreakCard(bool isDark) {
+    final progress = (_todayCompleted / _dailyGoal).clamp(0.0, 1.0);
+    final goalReached = _todayCompleted >= _dailyGoal;
+    final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
+    final borderColor =
+        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
+    final subColor =
+        isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: primaryPurple.withValues(alpha: isDark ? 0.08 : 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF9800), Color(0xFFFF5722)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.local_fire_department_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      _streakDays > 0
+                          ? 'Chuỗi học $_streakDays ngày!'
+                          : 'Bắt đầu chuỗi học hôm nay',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: titleColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: goalReached
+                            ? const Color(0xFF16A34A).withValues(alpha: 0.14)
+                            : primaryPurple.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        goalReached
+                            ? 'Đạt mục tiêu ✓'
+                            : '$_todayCompleted/$_dailyGoal bài',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: goalReached
+                              ? const Color(0xFF16A34A)
+                              : primaryPurple,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    backgroundColor: isDark
+                        ? AppTheme.darkCardBorder
+                        : const Color(0xFFECEEFF),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      goalReached ? const Color(0xFF16A34A) : primaryPurple,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  goalReached
+                      ? 'Tuyệt vời! Bạn đã hoàn thành mục tiêu hôm nay.'
+                      : 'Hoàn thành thêm ${_dailyGoal - _todayCompleted} bài nữa để đạt mục tiêu ngày.',
+                  style: TextStyle(fontSize: 11.5, color: subColor),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _loadNotifications() async {
     final email = currentUser?.email?.trim();
@@ -1600,7 +1758,10 @@ class _HomeScreenState extends State<HomeScreen> {
           color: primaryPurple,
           onRefresh: () async {
             _loadSubjects();
-            await _loadNotifications();
+            await core.Future.wait([
+              _loadNotifications(),
+              _loadStreakStats(),
+            ]);
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -1678,6 +1839,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ],
+                          _buildStreakCard(isDark),
                           Text(
                             'Chức năng chính',
                             style: TextStyle(

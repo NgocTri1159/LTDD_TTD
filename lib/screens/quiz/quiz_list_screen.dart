@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/exam_model.dart';
 import '../../models/game_mode_model.dart';
+import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
 import '../../theme/app_theme.dart';
 import 'game_mode_play_screen.dart';
@@ -41,6 +43,27 @@ class _QuizListScreenState extends State<QuizListScreen> {
   };
 
   late Future<List<ExamModel>> _examsFuture;
+  final Map<String, ({double avg, int count})> _reviewSummaries = {};
+  final Set<String> _fetchingReviewIds = {};
+
+  void _ensureReviewSummaryLoaded(String examId) {
+    if (_reviewSummaries.containsKey(examId) ||
+        _fetchingReviewIds.contains(examId)) {
+      return;
+    }
+    _fetchingReviewIds.add(examId);
+    BackendService.get('/api/quiz/$examId/reviews').then((res) {
+      if (res.statusCode != 200) return;
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map && decoded['success'] == true && mounted) {
+        final avg = (decoded['averageRating'] as num?)?.toDouble() ?? 0.0;
+        final count = (decoded['totalReviews'] as num?)?.toInt() ?? 0;
+        setState(() {
+          _reviewSummaries[examId] = (avg: avg, count: count);
+        });
+      }
+    }).catchError((_) {});
+  }
 
   @override
   void initState() {
@@ -618,6 +641,8 @@ class _QuizListScreenState extends State<QuizListScreen> {
                         itemBuilder: (context, index) {
                           final exam = exams[index];
                           final badgeColor = _getDifficultyColor(exam.mucDo);
+                          _ensureReviewSummaryLoaded(exam.id);
+                          final reviewSummary = _reviewSummaries[exam.id];
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 14),
@@ -809,7 +834,10 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Xem đánh giá bộ đề',
+                                          reviewSummary != null &&
+                                                  reviewSummary.count > 0
+                                              ? '${reviewSummary.avg.toStringAsFixed(1)} (${reviewSummary.count} đánh giá)'
+                                              : 'Xem đánh giá bộ đề',
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,

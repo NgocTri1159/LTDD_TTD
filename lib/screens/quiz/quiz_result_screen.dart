@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/attempt_detail_model.dart';
 import '../../models/exam_model.dart';
+import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
 import '../../models/quiz_submission_result_model.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
+import 'game_mode_play_screen.dart';
 import 'quiz_review_screen.dart';
 import 'quiz_taking_screen.dart';
 
@@ -45,6 +47,69 @@ class QuizResultScreen extends StatefulWidget {
 
 class _QuizResultScreenState extends State<QuizResultScreen> {
   bool _isRetrying = false;
+  bool _isLoadingWrongReview = false;
+
+  int get _wrongOrSkippedCount =>
+      (widget.result.totalQuestions - widget.result.correctCount)
+          .clamp(0, widget.result.totalQuestions);
+
+  Future<void> _retryWrongQuestions() async {
+    if (_isLoadingWrongReview) return;
+    setState(() => _isLoadingWrongReview = true);
+
+    try {
+      final wrongQuestions = <QuestionModel>[];
+      try {
+        final details =
+            await QuizService.getAttemptReview(widget.result.attemptId);
+        for (final d in details) {
+          if (d.laDung != true && d.cauHoi != null) {
+            wrongQuestions.add(d.cauHoi!);
+          }
+        }
+      } catch (_) {}
+
+      if (wrongQuestions.isEmpty && widget.fallbackQuestions.isNotEmpty) {
+        for (final q in widget.fallbackQuestions) {
+          final chosen = widget.fallbackSelectedAnswers[q.id] ?? {};
+          final correctIds = q.danhSachDapAn
+              .where((a) => a.laDung)
+              .map((a) => a.id)
+              .toSet();
+          final isRight = correctIds.isNotEmpty &&
+              chosen.length == correctIds.length &&
+              correctIds.containsAll(chosen);
+          if (!isRight) wrongQuestions.add(q);
+        }
+      }
+
+      if (!mounted) return;
+      if (wrongQuestions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tìm thấy câu hỏi làm sai để ôn lại.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GameModePlayScreen(
+            modeType: GameModeType.luyenTap,
+            questions: wrongQuestions,
+            quizId: widget.examId ?? widget.exam?.id,
+            quizTitle: 'Ôn câu sai: ${widget.examTitle}',
+            subjectName: widget.subjectName,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingWrongReview = false);
+    }
+  }
 
   // Dữ liệu so sánh kết quả đối đầu trong phòng
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -824,6 +889,42 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                   ),
                 ),
               ),
+              if (_wrongOrSkippedCount > 0) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    onPressed:
+                        _isLoadingWrongReview ? null : _retryWrongQuestions,
+                    icon: _isLoadingWrongReview
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.replay_rounded, size: 20),
+                    label: Text(
+                      'Ôn lại $_wrongOrSkippedCount câu làm sai',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
