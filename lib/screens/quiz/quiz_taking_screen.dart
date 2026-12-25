@@ -54,16 +54,68 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   DateTime? _startedAt;
   Timer? _timer;
   RealtimeChannel? _roomChatChannel;
+  RealtimeChannel? _progressChannel;
   int _unreadRoomChat = 0;
   bool _isChatSheetOpen = false;
+  bool _hasSubmitted = false;
+  final Map<String, Map<String, dynamic>> _opponentProgress = {};
 
   final List<String> _optionLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  String get _myUid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get _myDisplayName {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = user?.displayName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    final email = user?.email ?? 'Player';
+    return email.split('@').first;
+  }
 
   @override
   void initState() {
     super.initState();
     _initQuiz();
     _subscribeRoomChatBadge();
+    _subscribeOpponentProgress();
+  }
+
+  void _subscribeOpponentProgress() {
+    final rid = (widget.roomId ?? '').trim();
+    if (rid.isEmpty) return;
+
+    _progressChannel = Supabase.instance.client
+        .channel('pvp_progress:$rid')
+        .onBroadcast(
+          event: 'progress',
+          callback: (payload) {
+            final uid = (payload['uid'] ?? '').toString();
+            if (uid.isEmpty || uid == _myUid || !mounted) return;
+            setState(() {
+              _opponentProgress[uid] = Map<String, dynamic>.from(payload);
+            });
+          },
+        )
+        .subscribe((status, _) {
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        _broadcastMyProgress();
+      }
+    });
+  }
+
+  void _broadcastMyProgress({bool finished = false, bool left = false}) {
+    if (_progressChannel == null || _myUid.isEmpty) return;
+    _progressChannel!.sendBroadcastMessage(
+      event: 'progress',
+      payload: {
+        'uid': _myUid,
+        'name': _myDisplayName,
+        'currentQuestion': _currentIndex + 1,
+        'answeredCount': _answeredCount,
+        'totalQuestions': _questions.length,
+        'finished': finished,
+        'left': left,
+      },
+    );
   }
 
   void _subscribeRoomChatBadge() {
@@ -150,6 +202,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
       });
 
       _startTimer();
+      _broadcastMyProgress();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -277,6 +330,8 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
       );
 
       if (!mounted) return;
+      _hasSubmitted = true;
+      _broadcastMyProgress(finished: true);
 
       Navigator.pushReplacement(
         context,
@@ -664,9 +719,102 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    if (!_hasSubmitted && _progressChannel != null) {
+      _broadcastMyProgress(left: true);
+    }
     ChatService.unsubscribe(_roomChatChannel);
+    ChatService.unsubscribe(_progressChannel);
     _pageController.dispose();
     super.dispose();
+  }
+
+  Widget _buildOpponentProgressStrip(bool isDark) {
+    if (_opponentProgress.isEmpty) return const SizedBox.shrink();
+
+    final opp = _opponentProgress.values.first;
+    final oppName = (opp['name'] ?? 'Đối thủ').toString();
+    final oppAnswered = (opp['answeredCount'] as num?)?.toInt() ?? 0;
+    final oppTotal = (opp['totalQuestions'] as num?)?.toInt() ??
+        (_questions.isNotEmpty ? _questions.length : 1);
+    final oppFinished = opp['finished'] == true;
+    final oppLeft = opp['left'] == true;
+    final oppRatio = oppTotal > 0 ? (oppAnswered / oppTotal).clamp(0.0, 1.0) : 0.0;
+
+    final Color accentColor = oppLeft
+        ? const Color(0xFFEF4444)
+        : (oppFinished ? const Color(0xFF16A34A) : const Color(0xFFF59E0B));
+    final String statusText = oppLeft
+        ? 'Đã rời trận'
+        : (oppFinished
+            ? 'Đã nộp bài ($oppAnswered/$oppTotal)'
+            : 'Đã chọn $oppAnswered/$oppTotal câu');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkSurface : Colors.white,
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE4E7F5),
+          ),
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Row(
+            children: [
+              Icon(
+                oppLeft
+                    ? Icons.person_off_rounded
+                    : (oppFinished
+                        ? Icons.check_circle_rounded
+                        : Icons.sports_kabaddi_rounded),
+                size: 16,
+                color: accentColor,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  oppName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppTheme.darkTextPrimary : darkText,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: oppFinished ? 1.0 : oppRatio,
+                    minHeight: 6,
+                    backgroundColor: isDark
+                        ? AppTheme.darkCardBorder
+                        : const Color(0xFFE8EAFA),
+                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                statusText,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: accentColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -836,14 +984,17 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
         body: Column(
           children: [
             _buildHeader(topPadding),
+            _buildOpponentProgressStrip(isDark),
             Expanded(
               child: Stack(
                 children: [
                   PageView.builder(
                     controller: _pageController,
                     itemCount: _questions.length,
-                    onPageChanged: (index) =>
-                        setState(() => _currentIndex = index),
+                    onPageChanged: (index) {
+                      setState(() => _currentIndex = index);
+                      _broadcastMyProgress();
+                    },
                     itemBuilder: (context, qIndex) {
                       final question = _questions[qIndex];
                       final answers = question.danhSachDapAn;
@@ -971,6 +1122,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                             answer.id
                                           };
                                         });
+                                        _broadcastMyProgress();
                                       },
                                       borderRadius: BorderRadius.circular(16),
                                       child: AnimatedContainer(

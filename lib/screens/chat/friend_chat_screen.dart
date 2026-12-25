@@ -1,11 +1,14 @@
+import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 import '../../services/chat_service.dart';
+import '../../services/exam_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/rank_service.dart';
 import '../../theme/app_theme.dart';
+import '../room/room_lobby_screen.dart';
 
 class FriendChatScreen extends StatefulWidget {
   final String friendEmail;
@@ -35,7 +38,82 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
   RealtimeChannel? _channel;
   bool _isLoading = true;
   bool _isSending = false;
+  bool _isInviting = false;
   String? _errorMessage;
+
+  Future<void> _inviteFriendToChallenge() async {
+    if (_isInviting) return;
+    final myUser = FirebaseAuth.instance.currentUser;
+    if (myUser == null) return;
+
+    setState(() => _isInviting = true);
+
+    try {
+      final exams = await ExamService.getPublishedExams(limit: 30);
+      final validExams =
+          exams.where((e) => (e.soLuongCauHoi ?? 0) > 0).toList();
+      final pool = validExams.isNotEmpty ? validExams : exams;
+      if (pool.isEmpty) {
+        throw Exception('Hiện chưa có đề thi công khai nào để tạo phòng.');
+      }
+
+      final random = Random();
+      final exam = pool[random.nextInt(pool.length)];
+      final roomCode = (100000 + random.nextInt(900000)).toString();
+      final supabase = Supabase.instance.client;
+
+      final roomRes = await supabase
+          .from('phong_thi')
+          .insert({
+            'ma_phong': roomCode,
+            'chu_phong_id': myUser.uid,
+            'de_thi_id': exam.id,
+            'so_nguoi_toi_da': 2,
+            'rieng_tu': false,
+            'trang_thai': 'dang_cho',
+          })
+          .select('*')
+          .single();
+
+      final inviteText =
+          '🎮 Mình mời bạn thách đấu 1vs1 (${exam.tieuDe})! Mã phòng: #$roomCode — vào DS phòng nhập mã để chơi ngay!';
+      await _sendMessage(inviteText);
+
+      final myName = (myUser.displayName != null &&
+              myUser.displayName!.trim().isNotEmpty)
+          ? myUser.displayName!.trim()
+          : _myEmail.split('@').first;
+      await NotificationService.sendNotification(
+        receiverEmail: widget.friendEmail,
+        title: 'Lời mời thách đấu từ $myName',
+        content: 'Phòng #$roomCode • ${exam.tieuDe}',
+        type: 'room',
+      );
+
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RoomLobbyScreen(
+            roomData: Map<String, dynamic>.from(roomRes),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể tạo lời mời: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isInviting = false);
+    }
+  }
 
   String get _myEmail =>
       (FirebaseAuth.instance.currentUser?.email ?? '').trim().toLowerCase();
@@ -303,6 +381,25 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Mời thách đấu 1vs1',
+            onPressed: _isInviting ? null : _inviteFriendToChallenge,
+            icon: _isInviting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: primaryPurple,
+                    ),
+                  )
+                : const Icon(
+                    Icons.sports_esports_rounded,
+                    color: primaryPurple,
+                  ),
+          ),
+        ],
       ),
       body: Column(
         children: [
