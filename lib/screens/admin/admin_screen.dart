@@ -56,11 +56,12 @@ class AdminScreen extends StatelessWidget {
   }
 
   void _openUserMode(BuildContext context) {
-    Navigator.push(
+    Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
         builder: (context) => const HomeScreen(fromAdmin: true),
       ),
+      (route) => false,
     );
   }
 
