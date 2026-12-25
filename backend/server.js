@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 
 const {
   initializeApp,
@@ -43,10 +44,41 @@ const auth = getAuth();
 
 const app = express();
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 const otpStore = new Map();
+const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+function generateSecureOtp() {
+  return crypto.randomInt(1000, 10000).toString();
+}
+
+function isOtpMatch(expected, actual) {
+  const expectedBuf = Buffer.from(String(expected || ''), 'utf8');
+  const actualBuf = Buffer.from(String(actual || ''), 'utf8');
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+// Dọn các OTP hết hạn định kỳ để tránh rò rỉ bộ nhớ
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, record] of otpStore.entries()) {
+    if (now > record.expiresAt) {
+      otpStore.delete(key);
+    }
+  }
+}, 5 * 60 * 1000).unref();
 
 async function sendOtpViaGoogleAppsScript(email, otp) {
   const gasUrl = (process.env.GAS_EMAIL_URL || '').trim();
@@ -194,7 +226,7 @@ app.post('/auth/provision-role', async (req, res) => {
 
     return res.status(401).json({
       success: false,
-      message: error.message || 'Firebase token khong hop le',
+      message: 'Firebase token không hợp lệ hoặc đã hết hạn.',
       errorCode: error.code || 'unknown',
     });
   }
@@ -219,13 +251,27 @@ app.post('/api/auth/send-reset-otp', async (req, res) => {
       });
     }
 
+    // Giới hạn tần suất gửi lại OTP (chống spam email / DoS)
+    const existing = otpStore.get(email);
+    if (existing && Date.now() - (existing.lastSentAt || 0) < OTP_COOLDOWN_MS) {
+      const waitSeconds = Math.ceil(
+        (OTP_COOLDOWN_MS - (Date.now() - existing.lastSentAt)) / 1000
+      );
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${waitSeconds} giây trước khi gửi lại mã.`,
+      });
+    }
+
     // Kiểm tra email có tồn tại trên Firebase Auth
     await auth.getUserByEmail(email);
 
-    const otp = Math.floor(1000 + Math.random() * 9000).toString();
+    const otp = generateSecureOtp();
     otpStore.set(email, {
       otp,
-      expiresAt: Date.now() + 5 * 60 * 1000, // Hết hạn sau 5 phút
+      attempts: 0,
+      lastSentAt: Date.now(),
+      expiresAt: Date.now() + OTP_TTL_MS, // Hết hạn sau 5 phút
     });
 
     await sendOtpViaGoogleAppsScript(email, otp);
@@ -246,7 +292,7 @@ app.post('/api/auth/send-reset-otp', async (req, res) => {
     console.error('SEND OTP ERROR:', error);
     return res.status(500).json({
       success: false,
-      message: 'Không thể gửi email: ' + error.message,
+      message: 'Không thể gửi email xác nhận. Vui lòng thử lại sau.',
     });
   }
 });
@@ -269,10 +315,18 @@ app.post('/api/auth/verify-reset-otp', (req, res) => {
       message: 'Mã xác nhận đã hết hạn. Vui lòng gửi lại mã mới.',
     });
   }
-  if (record.otp !== otp) {
+  if (!isOtpMatch(record.otp, otp)) {
+    record.attempts = (record.attempts || 0) + 1;
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      otpStore.delete(email);
+      return res.status(429).json({
+        success: false,
+        message: 'Bạn đã nhập sai quá số lần cho phép. Vui lòng gửi lại mã mới.',
+      });
+    }
     return res.status(400).json({
       success: false,
-      message: 'Mã xác nhận không chính xác.',
+      message: `Mã xác nhận không chính xác. Còn ${OTP_MAX_ATTEMPTS - record.attempts} lần thử.`,
     });
   }
 
@@ -296,7 +350,22 @@ app.post('/api/auth/reset-password-with-otp', async (req, res) => {
     }
 
     const record = otpStore.get(email);
-    if (!record || Date.now() > record.expiresAt || record.otp !== otp) {
+    if (!record || Date.now() > record.expiresAt) {
+      otpStore.delete(email);
+      return res.status(400).json({
+        success: false,
+        message: 'Phiên xác thực không hợp lệ hoặc đã hết hạn.',
+      });
+    }
+    if (!isOtpMatch(record.otp, otp)) {
+      record.attempts = (record.attempts || 0) + 1;
+      if (record.attempts >= OTP_MAX_ATTEMPTS) {
+        otpStore.delete(email);
+        return res.status(429).json({
+          success: false,
+          message: 'Bạn đã nhập sai quá số lần cho phép. Vui lòng gửi lại mã mới.',
+        });
+      }
       return res.status(400).json({
         success: false,
         message: 'Phiên xác thực không hợp lệ hoặc đã hết hạn.',
@@ -322,7 +391,7 @@ app.post('/api/auth/reset-password-with-otp', async (req, res) => {
     console.error('RESET PASSWORD ERROR:', error);
     return res.status(500).json({
       success: false,
-      message: 'Lỗi cập nhật mật khẩu: ' + error.message,
+      message: 'Không thể cập nhật mật khẩu. Vui lòng thử lại sau.',
     });
   }
 });
