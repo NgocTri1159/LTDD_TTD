@@ -90,6 +90,64 @@ class ChatService {
     }
   }
 
+  /// Lấy số lượng tin nhắn chưa đọc nhóm theo email người gửi
+  static Future<Map<String, int>> getUnreadCountsByFriend(
+    String myEmail,
+  ) async {
+    final me = myEmail.trim().toLowerCase();
+    if (me.isEmpty) return {};
+
+    try {
+      final res = await _supabase
+          .from(friendMessagesTable)
+          .select('nguoi_gui_email')
+          .ilike('nguoi_nhan_email', me)
+          .eq('da_doc', false);
+
+      final counts = <String, int>{};
+      for (final raw in (res as List)) {
+        if (raw is Map) {
+          final sender =
+              (raw['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+          if (sender.isNotEmpty) {
+            counts[sender] = (counts[sender] ?? 0) + 1;
+          }
+        }
+      }
+      return counts;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Lắng nghe mọi thay đổi tin nhắn gửi đến mình để cập nhật badge realtime
+  static RealtimeChannel subscribeInboxMessages({
+    required String myEmail,
+    required void Function() onChanged,
+  }) {
+    final me = myEmail.trim().toLowerCase();
+    return _supabase
+        .channel('chat_inbox_${me.hashCode}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: friendMessagesTable,
+          callback: (payload) {
+            final record = payload.newRecord;
+            final receiver = (record['nguoi_nhan_email'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase();
+            final sender =
+                (record['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+            if (receiver == me || sender == me) {
+              onChanged();
+            }
+          },
+        )
+        .subscribe();
+  }
+
   static RealtimeChannel subscribeFriendMessages({
     required String myEmail,
     required String friendEmail,

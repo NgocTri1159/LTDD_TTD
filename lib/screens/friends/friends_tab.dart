@@ -3,6 +3,7 @@ import 'dart:core' as core;
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
+import '../../services/chat_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/rank_service.dart';
 import '../../theme/app_theme.dart';
@@ -25,14 +26,19 @@ class _FriendsTabState extends State<FriendsTab>
   final TextEditingController _searchController = TextEditingController();
   late TabController _tabController;
   RealtimeChannel? _friendChannel;
+  RealtimeChannel? _chatInboxChannel;
 
   bool _isLoading = true;
   bool _isSearching = false;
 
-  // Dữ liệu quan hệ bạn bè & thông tin user tương ứng
+  // Dữ liệu quan hệ bạn bè, thông tin user & số tin nhắn chưa đọc
   core.List<core.Map<String, dynamic>> _relations = [];
   core.Map<String, core.Map<String, dynamic>> _userProfiles = {};
   core.List<core.Map<String, dynamic>> _searchResults = [];
+  core.Map<String, int> _unreadByFriend = {};
+
+  int get _totalUnreadMessages =>
+      _unreadByFriend.values.fold(0, (sum, count) => sum + count);
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
   String get _myEmail => (_currentUser?.email ?? '').trim().toLowerCase();
@@ -50,7 +56,9 @@ class _FriendsTabState extends State<FriendsTab>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadFriendData();
+    _loadUnreadCounts();
     _subscribeRealtimeFriends();
+    _subscribeChatInbox();
   }
 
   @override
@@ -60,7 +68,25 @@ class _FriendsTabState extends State<FriendsTab>
     if (_friendChannel != null) {
       _supabase.removeChannel(_friendChannel!);
     }
+    ChatService.unsubscribe(_chatInboxChannel);
     super.dispose();
+  }
+
+  Future<void> _loadUnreadCounts() async {
+    if (_myEmail.isEmpty) return;
+    final counts = await ChatService.getUnreadCountsByFriend(_myEmail);
+    if (!mounted) return;
+    setState(() => _unreadByFriend = counts);
+  }
+
+  void _subscribeChatInbox() {
+    if (_myEmail.isEmpty) return;
+    _chatInboxChannel = ChatService.subscribeInboxMessages(
+      myEmail: _myEmail,
+      onChanged: () {
+        if (mounted) _loadUnreadCounts();
+      },
+    );
   }
 
   void _showSnack(String msg, {bool isError = false}) {
@@ -336,7 +362,37 @@ class _FriendsTabState extends State<FriendsTab>
                     fontSize: 13,
                   ),
                   tabs: [
-                    Tab(text: 'Bạn bè (${_acceptedFriends.length})'),
+                    Tab(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Bạn bè (${_acceptedFriends.length})'),
+                          if (_totalUnreadMessages > 0) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE53935),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _totalUnreadMessages > 99
+                                    ? '99+'
+                                    : '$_totalUnreadMessages',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     Tab(
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -462,9 +518,10 @@ class _FriendsTabState extends State<FriendsTab>
                   : friendEmail.split('@').first;
           final avatarUrl = (profile?['anh_dai_dien'] ?? '').toString().trim();
           final rank = (profile?['hang'] ?? 'ĐỒNG').toString().toUpperCase();
+          final unreadCount = _unreadByFriend[friendEmail] ?? 0;
 
-          void openChat() {
-            Navigator.push(
+          Future<void> openChat() async {
+            await Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => FriendChatScreen(
@@ -475,6 +532,7 @@ class _FriendsTabState extends State<FriendsTab>
                 ),
               ),
             );
+            if (mounted) _loadUnreadCounts();
           }
 
           return InkWell(
@@ -486,14 +544,44 @@ class _FriendsTabState extends State<FriendsTab>
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    tooltip: 'Nhắn tin',
-                    icon: const Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      color: primaryPurple,
-                      size: 21,
-                    ),
-                    onPressed: openChat,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconButton(
+                        tooltip: 'Nhắn tin',
+                        icon: Icon(
+                          unreadCount > 0
+                              ? Icons.mark_chat_unread_rounded
+                              : Icons.chat_bubble_outline_rounded,
+                          color: primaryPurple,
+                          size: 21,
+                        ),
+                        onPressed: openChat,
+                      ),
+                      if (unreadCount > 0)
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE53935),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              unreadCount > 9 ? '9+' : '$unreadCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   IconButton(
                     tooltip: 'Hủy kết bạn',

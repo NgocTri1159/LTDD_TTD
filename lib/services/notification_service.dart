@@ -60,4 +60,21 @@ class NotificationService {
       type: 'friend',
     );
   }
+
+  /// Gửi thông báo khi có tin nhắn mới từ bạn bè
+  static Future<void> sendNewMessageNotification({
+    required String receiverEmail,
+    required String senderName,
+    required String messagePreview,
+  }) async {
+    final trimmed = messagePreview.trim();
+    final preview =
+        trimmed.length > 80 ? '${trimmed.substring(0, 80)}...' : trimmed;
+    await sendNotification(
+      receiverEmail: receiverEmail,
+      title: 'Tin nhắn mới từ $senderName',
+      content: preview,
+      type: 'message',
+    );
+  }
 }

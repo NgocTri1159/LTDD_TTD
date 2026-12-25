@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/exam_model.dart';
+import '../../services/chat_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
 import '../quiz/quiz_taking_screen.dart';
 
@@ -32,6 +33,9 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
 
   final SupabaseClient _supabase = Supabase.instance.client;
   RealtimeChannel? _roomChannel;
+  RealtimeChannel? _roomChatChannel;
+  int _unreadRoomChat = 0;
+  bool _isChatSheetOpen = false;
 
   late core.Map<String, dynamic> _room;
   core.List<core.Map<String, dynamic>> _participants = [];
@@ -59,6 +63,7 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     if (_roomChannel != null) {
       _supabase.removeChannel(_roomChannel!);
     }
+    ChatService.unsubscribe(_roomChatChannel);
     super.dispose();
   }
 
@@ -66,6 +71,33 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     await _ensureCurrentUserInRoom();
     await _fetchRoomDetailsAndPlayers();
     _subscribeRealtime();
+    _subscribeRoomChatBadge();
+  }
+
+  void _subscribeRoomChatBadge() {
+    if (_roomId.isEmpty) return;
+    _roomChatChannel = ChatService.subscribeRoomMessages(
+      roomId: _roomId,
+      onNewMessage: (msg) {
+        if (!mounted || _isChatSheetOpen) return;
+        final senderId = msg['nguoi_gui_id']?.toString() ?? '';
+        if (senderId == _currentUid) return;
+        setState(() => _unreadRoomChat++);
+      },
+    );
+  }
+
+  core.Future<void> _openRoomChat() async {
+    setState(() {
+      _isChatSheetOpen = true;
+      _unreadRoomChat = 0;
+    });
+    await RoomChatSheet.show(
+      context,
+      roomId: _roomId,
+      roomTitle: 'Phòng #$_roomCode',
+    );
+    if (mounted) setState(() => _isChatSheetOpen = false);
   }
 
   core.Future<void> _ensureCurrentUserInRoom() async {
@@ -421,18 +453,44 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
             ),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: Colors.white,
-                size: 21,
-              ),
-              tooltip: 'Chat phòng thi',
-              onPressed: () => RoomChatSheet.show(
-                context,
-                roomId: _roomId,
-                roomTitle: 'Phòng #$_roomCode',
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    _unreadRoomChat > 0
+                        ? Icons.mark_chat_unread_rounded
+                        : Icons.chat_bubble_outline_rounded,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                  tooltip: 'Chat phòng thi',
+                  onPressed: _openRoomChat,
+                ),
+                if (_unreadRoomChat > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE53935),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _unreadRoomChat > 9 ? '9+' : '$_unreadRoomChat',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             IconButton(
               icon: const Icon(

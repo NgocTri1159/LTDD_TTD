@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/exam_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
 import '../../models/quiz_attempt_model.dart';
+import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
 import '../../theme/app_theme.dart';
@@ -50,6 +53,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   late int _remainingSeconds;
   DateTime? _startedAt;
   Timer? _timer;
+  RealtimeChannel? _roomChatChannel;
+  int _unreadRoomChat = 0;
+  bool _isChatSheetOpen = false;
 
   final List<String> _optionLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -57,6 +63,38 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   void initState() {
     super.initState();
     _initQuiz();
+    _subscribeRoomChatBadge();
+  }
+
+  void _subscribeRoomChatBadge() {
+    final rid = (widget.roomId ?? '').trim();
+    if (rid.isEmpty) return;
+    final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    _roomChatChannel = ChatService.subscribeRoomMessages(
+      roomId: rid,
+      onNewMessage: (msg) {
+        if (!mounted || _isChatSheetOpen) return;
+        final senderId = msg['nguoi_gui_id']?.toString() ?? '';
+        if (senderId == myUid) return;
+        setState(() => _unreadRoomChat++);
+      },
+    );
+  }
+
+  Future<void> _openMatchChat() async {
+    final rid = (widget.roomId ?? '').trim();
+    if (rid.isEmpty) return;
+    setState(() {
+      _isChatSheetOpen = true;
+      _unreadRoomChat = 0;
+    });
+    await RoomChatSheet.show(
+      context,
+      roomId: rid,
+      roomTitle: widget.roomTitle ?? widget.exam.tieuDe,
+      isInMatch: true,
+    );
+    if (mounted) setState(() => _isChatSheetOpen = false);
   }
 
   Future<void> _initQuiz() async {
@@ -518,27 +556,58 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                   ),
                   const SizedBox(width: 8),
                   if (widget.roomId != null && widget.roomId!.isNotEmpty) ...[
-                    InkWell(
-                      onTap: () => RoomChatSheet.show(
-                        context,
-                        roomId: widget.roomId!,
-                        roomTitle: widget.roomTitle ?? widget.exam.tieuDe,
-                        isInMatch: true,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        InkWell(
+                          onTap: _openMatchChat,
                           borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              _unreadRoomChat > 0
+                                  ? Icons.mark_chat_unread_rounded
+                                  : Icons.chat_bubble_outline_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
+                        if (_unreadRoomChat > 0)
+                          Positioned(
+                            right: -3,
+                            top: -3,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE53935),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                _unreadRoomChat > 9
+                                    ? '9+'
+                                    : '$_unreadRoomChat',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -595,6 +664,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    ChatService.unsubscribe(_roomChatChannel);
     _pageController.dispose();
     super.dispose();
   }

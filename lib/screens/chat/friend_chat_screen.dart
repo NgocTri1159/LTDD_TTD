@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 import '../../services/chat_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/rank_service.dart';
 import '../../theme/app_theme.dart';
 
@@ -152,6 +153,18 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
         setState(() => _messages.add(inserted));
         _scrollToBottom();
       }
+
+      // Gửi thông báo chuông cho bạn bè (chạy nền, không chặn UI chat)
+      final myUser = FirebaseAuth.instance.currentUser;
+      final myName = (myUser?.displayName != null &&
+              myUser!.displayName!.trim().isNotEmpty)
+          ? myUser.displayName!.trim()
+          : _myEmail.split('@').first;
+      NotificationService.sendNewMessageNotification(
+        receiverEmail: widget.friendEmail,
+        senderName: myName,
+        messagePreview: text,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
