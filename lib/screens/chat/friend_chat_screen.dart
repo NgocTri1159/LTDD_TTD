@@ -62,16 +62,39 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
       final roomCode = (100000 + random.nextInt(900000)).toString();
       final supabase = Supabase.instance.client;
 
+      final roomPayload = <String, dynamic>{
+        'ma_phong': roomCode,
+        'chu_phong_id': myUser.uid,
+        'de_thi_id': exam.id,
+        'so_nguoi_toi_da': 2,
+        'rieng_tu': false,
+        'trang_thai': 'dang_cho',
+      };
+
+      // Lấy che_do_choi_id (bắt buộc NOT NULL trong bảng phong_thi)
+      final modesRes = await supabase
+          .from('che_do_choi')
+          .select('id, ten_che_do')
+          .eq('trang_thai', true);
+      final modeList = List<Map<String, dynamic>>.from(modesRes as List);
+      if (modeList.isEmpty) {
+        throw Exception('Chưa có chế độ chơi nào đang hoạt động trên hệ thống.');
+      }
+      final duelMode = modeList.firstWhere(
+        (m) {
+          final name = (m['ten_che_do'] ?? '').toString().toLowerCase();
+          return name.contains('1vs1') ||
+              name.contains('1v1') ||
+              name.contains('đối kháng') ||
+              name.contains('thách đấu');
+        },
+        orElse: () => modeList.first,
+      );
+      roomPayload['che_do_choi_id'] = duelMode['id'];
+
       final roomRes = await supabase
           .from('phong_thi')
-          .insert({
-            'ma_phong': roomCode,
-            'chu_phong_id': myUser.uid,
-            'de_thi_id': exam.id,
-            'so_nguoi_toi_da': 2,
-            'rieng_tu': false,
-            'trang_thai': 'dang_cho',
-          })
+          .insert(roomPayload)
           .select('*')
           .single();
 
