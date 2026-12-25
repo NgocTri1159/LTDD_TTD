@@ -6,6 +6,7 @@ import '../../models/exam_model.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
 import '../../models/quiz_attempt_model.dart';
+import '../../services/bookmark_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
@@ -1065,6 +1066,41 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                               fontWeight: FontWeight.w600,
                                               color: subColor,
                                             ),
+                                          ),
+                                          const Spacer(),
+                                          ValueListenableBuilder<
+                                              List<QuestionModel>>(
+                                            valueListenable: BookmarkService
+                                                .instance.bookmarksNotifier,
+                                            builder: (_, _, _) {
+                                              final saved = BookmarkService
+                                                  .instance
+                                                  .isBookmarked(question.id);
+                                              return IconButton(
+                                                tooltip: saved
+                                                    ? 'Bỏ lưu câu hỏi'
+                                                    : 'Lưu câu hỏi',
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                padding: EdgeInsets.zero,
+                                                constraints:
+                                                    const BoxConstraints(),
+                                                onPressed: () {
+                                                  BookmarkService.instance
+                                                      .toggle(question);
+                                                },
+                                                icon: Icon(
+                                                  saved
+                                                      ? Icons.bookmark_rounded
+                                                      : Icons
+                                                          .bookmark_border_rounded,
+                                                  size: 21,
+                                                  color: saved
+                                                      ? const Color(0xFFF59E0B)
+                                                      : subColor,
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ],
                                       ),

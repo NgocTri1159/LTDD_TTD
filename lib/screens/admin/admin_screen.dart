@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../main.dart';
 import '../../services/auth_service.dart';
@@ -279,6 +280,160 @@ class AdminScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildStatsOverview() {
+    final supabase = Supabase.instance.client;
+
+    Future<Map<String, dynamic>> fetchStats() async {
+      final results = await Future.wait([
+        supabase.from('nguoi_dung').select('id'),
+        supabase.from('mon_hoc').select('id'),
+        supabase.from('de_thi').select('id'),
+        supabase.from('cau_hoi').select('id'),
+        supabase
+            .from('lan_lam_bai')
+            .select('so_cau_dung, tong_so_cau')
+            .limit(200),
+      ]);
+
+      final attempts = List<Map<String, dynamic>>.from(results[4] as List);
+      int totalCorrect = 0;
+      int totalQuestions = 0;
+      for (final a in attempts) {
+        totalCorrect += (a['so_cau_dung'] as num?)?.toInt() ?? 0;
+        totalQuestions += (a['tong_so_cau'] as num?)?.toInt() ?? 0;
+      }
+      final avgAcc =
+          totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0.0;
+
+      return {
+        'users': (results[0] as List).length,
+        'subjects': (results[1] as List).length,
+        'exams': (results[2] as List).length,
+        'questions': (results[3] as List).length,
+        'attempts': attempts.length,
+        'accuracy': avgAcc,
+      };
+    }
+
+    Widget statTile(String label, String value, IconData icon, Color color) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE6E8F8)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: darkText,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF6B708D),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: fetchStats(),
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: LinearProgressIndicator(color: primaryPurple),
+          );
+        }
+        if (data == null) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader('Tổng quan hệ thống'),
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.35,
+              children: [
+                statTile(
+                  'Người dùng',
+                  '${data['users']}',
+                  Icons.people_alt_rounded,
+                  const Color(0xFF7B1FA2),
+                ),
+                statTile(
+                  'Môn học',
+                  '${data['subjects']}',
+                  Icons.menu_book_rounded,
+                  const Color(0xFF0288D1),
+                ),
+                statTile(
+                  'Bộ đề thi',
+                  '${data['exams']}',
+                  Icons.library_books_rounded,
+                  primaryPurple,
+                ),
+                statTile(
+                  'Câu hỏi',
+                  '${data['questions']}',
+                  Icons.quiz_rounded,
+                  const Color(0xFFF57C00),
+                ),
+                statTile(
+                  'Lượt làm bài',
+                  '${data['attempts']}',
+                  Icons.assignment_turned_in_rounded,
+                  const Color(0xFF00A86B),
+                ),
+                statTile(
+                  'Tỷ lệ đúng TB',
+                  '${(data['accuracy'] as double).toStringAsFixed(0)}%',
+                  Icons.insights_rounded,
+                  const Color(0xFFEC4899),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 10),
@@ -428,6 +583,7 @@ class AdminScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildStatsOverview(),
                       _buildSectionHeader('Chế độ Người dùng & Thi đấu'),
                       _buildActionCard(
                         icon: Icons.sports_esports_rounded,

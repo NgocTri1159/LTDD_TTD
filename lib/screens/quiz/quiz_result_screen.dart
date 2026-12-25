@@ -9,6 +9,8 @@ import '../../models/question_model.dart';
 import '../../models/quiz_submission_result_model.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
+import '../../services/rank_service.dart';
+import '../room/challenge_matchmaking_screen.dart';
 import 'game_mode_play_screen.dart';
 import 'quiz_review_screen.dart';
 import 'quiz_taking_screen.dart';
@@ -118,6 +120,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
   List<Map<String, dynamic>> _roomStandings = [];
   bool _isLoadingMatchResult = false;
   String? _matchResultError;
+  bool _rankUpdatedForMatch = false;
+  RankUpdateResult? _rankUpdate;
 
   String get _currentUid => FirebaseAuth.instance.currentUser?.uid ?? '';
   bool get _hasRoom => (widget.roomId ?? '').trim().isNotEmpty;
@@ -291,6 +295,34 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
         _isLoadingMatchResult = false;
         _matchResultError = null;
       });
+
+      final hasOpponent = standings.any((p) => p['isMe'] != true);
+      final allFinished =
+          hasOpponent && standings.every((p) => p['finished'] == true);
+      if (allFinished && standings.length >= 2 && !_rankUpdatedForMatch) {
+        _rankUpdatedForMatch = true;
+        final first = standings[0];
+        final second = standings[1];
+        final c1 = (first['correctCount'] as int?) ?? 0;
+        final c2 = (second['correctCount'] as int?) ?? 0;
+        final t1 = (first['timeSpent'] as int?) ?? 0;
+        final t2 = (second['timeSpent'] as int?) ?? 0;
+        final isDraw = c1 == c2 && t1 == t2;
+        final isWin = !isDraw && first['isMe'] == true;
+
+        try {
+          final rankRes = await RankService.updateMatchResult(
+            isWin: isWin,
+            isDraw: isDraw,
+            winPoints: 25,
+            drawPoints: 5,
+            losePoints: 10,
+          );
+          if (mounted && rankRes != null) {
+            setState(() => _rankUpdate = rankRes);
+          }
+        } catch (_) {}
+      }
     } catch (e) {
       debugPrint('LOAD MATCH STANDINGS ERROR: $e');
       if (mounted) {
@@ -424,6 +456,65 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               ),
             );
           }),
+          if (_rankUpdate != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_rankUpdate!.delta >= 0
+                        ? const Color(0xFF22C55E)
+                        : const Color(0xFFEF4444))
+                    .withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _rankUpdate!.delta >= 0
+                      ? const Color(0xFF4ADE80)
+                      : const Color(0xFFF87171),
+                ),
+              ),
+              child: Text(
+                '${_rankUpdate!.delta >= 0 ? '+${_rankUpdate!.delta}' : _rankUpdate!.delta} RP'
+                '  •  Hạng: ${_rankUpdate!.newRank} (${_rankUpdate!.newPoints} RP)'
+                '${_rankUpdate!.isPromoted ? ' 🎉 Thăng hạng!' : ''}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+          if (allFinished) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ChallengeMatchmakingScreen(),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF5552E8),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.sports_kabaddi_rounded, size: 18),
+                label: const Text(
+                  'Tái đấu / Tìm trận mới',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

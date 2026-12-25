@@ -68,26 +68,31 @@ class RankService {
   }
 
   /// Cập nhật điểm sau trận đấu xếp hạng
-  /// Mặc định: Thắng +25 điểm, Thua -15 điểm (tối thiểu 0 điểm)
+  /// Mặc định: Thắng +25 RP, Hòa +5 RP, Thua -10 RP (tối thiểu 0 điểm)
   static Future<RankUpdateResult?> updateMatchResult({
     required bool isWin,
+    bool isDraw = false,
     int winPoints = 25,
-    int losePoints = 15,
+    int drawPoints = 5,
+    int losePoints = 10,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
 
-    // 1. Lấy điểm & hạng hiện tại trên Supabase
-    Map<String, dynamic>? row = await _supabase
-        .from('nguoi_dung')
-        .select('uid, email, diem_rank, hang')
-        .eq('uid', user.uid)
-        .maybeSingle();
+    // 1. Lấy điểm & hạng hiện tại trên Supabase (ưu tiên cột id, fallback email)
+    Map<String, dynamic>? row;
+    try {
+      row = await _supabase
+          .from('nguoi_dung')
+          .select('id, email, diem_rank, hang')
+          .eq('id', user.uid)
+          .maybeSingle();
+    } catch (_) {}
 
     if (row == null && user.email != null) {
       row = await _supabase
           .from('nguoi_dung')
-          .select('uid, email, diem_rank, hang')
+          .select('id, email, diem_rank, hang')
           .ilike('email', user.email!)
           .maybeSingle();
     }
@@ -98,8 +103,8 @@ class RankService {
         (row?['hang'] ?? getRankFromPoints(oldPoints)).toString().toUpperCase();
 
     // 2. Tính điểm mới (không để âm dưới 0)
-    final int delta = isWin ? winPoints : -losePoints;
-    final int newPoints = (oldPoints + delta).clamp(0, 999999);
+    final int rawDelta = isDraw ? drawPoints : (isWin ? winPoints : -losePoints);
+    final int newPoints = (oldPoints + rawDelta).clamp(0, 999999);
     final String newRank = getRankFromPoints(newPoints);
 
     // 3. Lưu lại lên Supabase
@@ -108,11 +113,14 @@ class RankService {
       'hang': newRank,
     };
 
-    final updated = await _supabase
-        .from('nguoi_dung')
-        .update(payload)
-        .eq('uid', user.uid)
-        .select();
+    List updated = [];
+    try {
+      updated = await _supabase
+          .from('nguoi_dung')
+          .update(payload)
+          .eq('id', user.uid)
+          .select();
+    } catch (_) {}
 
     if (updated.isEmpty && user.email != null) {
       await _supabase

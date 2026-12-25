@@ -6,6 +6,7 @@ import '../../models/game_mode_model.dart';
 import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
 import '../../theme/app_theme.dart';
+import 'flashcard_screen.dart';
 import 'game_mode_play_screen.dart';
 import 'quiz_review_screen.dart';
 import 'quiz_taking_screen.dart';
@@ -108,6 +109,44 @@ class _QuizListScreenState extends State<QuizListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openFlashcardsForExam(ExamModel exam) async {
+    if (_isLoadingMode) return;
+    setState(() => _isLoadingMode = true);
+    try {
+      final questions = await ExamService.getExamQuestions(exam.id);
+      if (!mounted) return;
+      if (questions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đề thi này chưa có câu hỏi nào để tạo Flashcard.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FlashcardScreen(
+            title: exam.tieuDe,
+            questions: questions,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingMode = false);
+    }
   }
 
   Future<void> _openModePickerForExam(ExamModel exam) async {
@@ -815,45 +854,84 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 Divider(height: 1, color: cardBorder),
-                                InkWell(
-                                  onTap: () => _openExamReviews(exam),
-                                  borderRadius: const BorderRadius.vertical(
-                                    bottom: Radius.circular(12),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 10,
-                                      bottom: 2,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.star_rounded,
-                                          size: 18,
-                                          color: accentAmber,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          reviewSummary != null &&
-                                                  reviewSummary.count > 0
-                                              ? '${reviewSummary.avg.toStringAsFixed(1)} (${reviewSummary.count} đánh giá)'
-                                              : 'Xem đánh giá bộ đề',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: isDark
-                                                ? AppTheme.darkTextSecondary
-                                                : const Color(0xFF475569),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 10, bottom: 2),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => _openExamReviews(exam),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.star_rounded,
+                                                size: 18,
+                                                color: accentAmber,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Flexible(
+                                                child: Text(
+                                                  reviewSummary != null &&
+                                                          reviewSummary.count > 0
+                                                      ? '${reviewSummary.avg.toStringAsFixed(1)} (${reviewSummary.count})'
+                                                      : 'Đánh giá',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isDark
+                                                        ? AppTheme
+                                                            .darkTextSecondary
+                                                        : const Color(
+                                                            0xFF475569,
+                                                          ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        const Spacer(),
-                                        Icon(
-                                          Icons.chevron_right_rounded,
-                                          size: 18,
-                                          color: subColor,
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 18,
+                                        color: cardBorder,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      InkWell(
+                                        onTap: _isLoadingMode
+                                            ? null
+                                            : () =>
+                                                _openFlashcardsForExam(exam),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.style_rounded,
+                                              size: 17,
+                                              color: isDark
+                                                  ? AppTheme.primaryLight
+                                                  : primaryPurple,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Flashcard',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark
+                                                    ? AppTheme.primaryLight
+                                                    : primaryPurple,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],

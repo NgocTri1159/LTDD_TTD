@@ -5,6 +5,7 @@ import '../../models/subject_model.dart';
 import '../../services/admin_service.dart';
 import '../../theme/app_theme.dart';
 import 'admin_question_form_screen.dart';
+import 'admin_question_import_screen.dart';
 
 class AdminQuestionScreen extends StatefulWidget {
   const AdminQuestionScreen({super.key});
@@ -219,6 +220,37 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                       ],
                     ),
                   ),
+                  InkWell(
+                    onTap: () async {
+                      final imported = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminQuestionImportScreen(),
+                        ),
+                      );
+                      if (imported == true && mounted) {
+                        _reloadFromServer();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Tooltip(
+                        message: 'Import câu hỏi JSON',
+                        child: Icon(
+                          Icons.upload_file_rounded,
+                          color: Colors.white,
+                          size: 21,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   InkWell(
                     onTap: _refresh,
                     borderRadius: BorderRadius.circular(12),

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../../main.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_service.dart';
+import '../../services/bookmark_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
@@ -30,8 +31,10 @@ import '../../services/subject_service.dart';
 import '../../screens/friends/friends_tab.dart';
 import '../../theme/app_theme.dart';
 import '../admin/admin_screen.dart';
+import '../quiz/bookmarked_questions_screen.dart';
 import '../quiz/create_bank_screen.dart';
 import '../quiz/game_mode_play_screen.dart';
+import '../quiz/quiz_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool fromAdmin;
@@ -66,6 +69,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _streakDays = 0;
   int _todayCompleted = 0;
   static const int _dailyGoal = 3;
+  String? _weakSubjectName;
+  double? _weakSubjectAccuracy;
 
   late Future<core.List<SubjectModel>> _subjectsFuture;
 
@@ -334,10 +339,35 @@ class _HomeScreenState extends State<HomeScreen> {
         cursor = cursor.subtract(const Duration(days: 1));
       }
 
+      // Phân tích môn học có tỷ lệ đúng thấp nhất để gợi ý ôn tập
+      final subjectStats = <String, ({int correct, int total})>{};
+      for (final a in attempts) {
+        final subj = (a.tenMonHoc ?? '').trim();
+        if (subj.isEmpty || a.tongSoCau <= 0) continue;
+        final prev = subjectStats[subj] ?? (correct: 0, total: 0);
+        subjectStats[subj] = (
+          correct: prev.correct + a.soCauDung,
+          total: prev.total + a.tongSoCau,
+        );
+      }
+
+      String? weakestName;
+      double? weakestAcc;
+      subjectStats.forEach((name, stat) {
+        if (stat.total <= 0) return;
+        final acc = (stat.correct / stat.total) * 100.0;
+        if (acc < 85 && (weakestAcc == null || acc < weakestAcc!)) {
+          weakestName = name;
+          weakestAcc = acc;
+        }
+      });
+
       if (!mounted) return;
       setState(() {
         _streakDays = streak;
         _todayCompleted = todayCount;
+        _weakSubjectName = weakestName;
+        _weakSubjectAccuracy = weakestAcc;
       });
     } catch (_) {
       // Giữ giá trị hiện tại nếu chưa tải được lịch sử
@@ -964,12 +994,121 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildWeakSubjectSuggestionCard(bool isDark) {
+    final name = _weakSubjectName;
+    final acc = _weakSubjectAccuracy;
+    if (name == null || acc == null) return const SizedBox.shrink();
+
+    final cardBg = isDark ? AppTheme.darkSurface : const Color(0xFFFFFBEB);
+    final borderColor =
+        isDark ? AppTheme.darkCardBorder : const Color(0xFFFDE68A);
+    final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
+    final subColor =
+        isDark ? AppTheme.darkTextSecondary : const Color(0xFF92400E);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.lightbulb_rounded,
+              color: Color(0xFFF59E0B),
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Gợi ý ôn tập: $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: titleColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Tỷ lệ đúng hiện tại ${acc.toStringAsFixed(0)}% • Luyện thêm để cải thiện!',
+                  style: TextStyle(fontSize: 12, color: subColor),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => QuizListScreen(
+                    subjectName: name,
+                    initialSearchQuery: name,
+                  ),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF59E0B),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Ôn ngay',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openMoreFeaturesSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetText = isDark ? AppTheme.darkTextPrimary : darkText;
     final subColor = isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
 
+    final savedCount = BookmarkService.instance.count;
     final items = <core.Map<String, dynamic>>[
+      {
+        'title': savedCount > 0
+            ? 'Câu hỏi đã lưu ($savedCount)'
+            : 'Câu hỏi đã lưu',
+        'subtitle': 'Ôn lại câu khó bằng Flashcard & Luyện tập',
+        'icon': Icons.bookmark_rounded,
+        'color': const Color(0xFFF59E0B),
+        'bg': const Color(0xFFFFF3E0),
+        'onTap': () {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const BookmarkedQuestionsScreen(),
+            ),
+          );
+        },
+      },
       {
         'title': 'Ngân hàng câu hỏi',
         'subtitle': 'Tra cứu câu hỏi và đáp án theo môn học',
@@ -1866,6 +2005,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           _buildStreakCard(isDark),
+                          _buildWeakSubjectSuggestionCard(isDark),
                           Text(
                             'Chức năng chính',
                             style: TextStyle(

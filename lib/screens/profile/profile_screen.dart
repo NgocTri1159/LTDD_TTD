@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
+import '../../services/achievement_service.dart';
 import '../../services/rank_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   double _levelProgress = 0.05;
   String _rankTitle = 'ĐỒNG';
   int _rankPoints = 0;
+  List<AchievementItem> _achievements = [];
 
   @override
   void initState() {
@@ -111,6 +113,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : RankService.getRankFromPoints(dbRankPoints);
         });
       }
+
+      final badges = await AchievementService.getUserAchievements(
+        rankPoints: _rankPoints,
+      );
+      if (mounted) setState(() => _achievements = badges);
     } catch (e) {
       debugPrint('LOAD PROFILE ERROR: $e');
       _showSnack(_formatErrorMessage(e), isError: true);
@@ -476,6 +483,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _buildLevelAndRankCard(),
                           const SizedBox(height: 16),
                           _buildBioCard(),
+                          const SizedBox(height: 16),
+                          _buildAchievementsCard(),
                           const SizedBox(height: 36),
                         ],
                       ),
@@ -996,6 +1005,151 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 1.5,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAchievementsCard() {
+    if (_achievements.isEmpty) return const SizedBox.shrink();
+    final unlockedCount = _achievements.where((a) => a.unlocked).length;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE8EAFA)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF282B78).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.emoji_events_rounded,
+                    size: 19,
+                    color: accentOrange,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Thành tựu & Huy hiệu',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: darkText,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: cardLavender,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$unlockedCount/${_achievements.length} đã mở',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: primaryPurple,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _achievements.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.35,
+            ),
+            itemBuilder: (_, idx) {
+              final item = _achievements[idx];
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: item.unlocked
+                      ? item.color.withValues(alpha: 0.1)
+                      : const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: item.unlocked
+                        ? item.color.withValues(alpha: 0.4)
+                        : const Color(0xFFE5E7EB),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: item.unlocked ? item.color : Colors.grey.shade400,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        item.unlocked ? item.icon : Icons.lock_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: item.unlocked
+                                  ? darkText
+                                  : Colors.grey.shade600,
+                            ),
+                          ),
+                          Text(
+                            item.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: item.unlocked
+                                  ? mutedText
+                                  : Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),
