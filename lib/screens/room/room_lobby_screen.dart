@@ -7,8 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/exam_model.dart';
+import '../../models/game_mode_model.dart';
 import '../../services/chat_service.dart';
+import '../../services/exam_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
+import '../quiz/game_mode_play_screen.dart';
 import '../quiz/quiz_taking_screen.dart';
 
 class RoomLobbyScreen extends StatefulWidget {
@@ -138,7 +141,7 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
       final roomRes = await _supabase
           .from('phong_thi')
           .select(
-            '*, che_do_choi:che_do_choi_id(ten_che_do), '
+            '*, che_do_choi:che_do_choi_id(ma_che_do, ten_che_do), '
             'de_thi:de_thi_id(*, mon_hoc:mon_hoc_id(ten_mon))',
           )
           .eq('id', _roomId)
@@ -309,6 +312,80 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
 
       final examModel = ExamModel.fromJson(examData);
       final modeId = _room['che_do_choi_id']?.toString();
+      final modeObj = _room['che_do_choi'] is core.Map
+          ? core.Map<String, dynamic>.from(_room['che_do_choi'] as core.Map)
+          : <String, dynamic>{};
+      final modeCode = (modeObj['ma_che_do'] ?? '').toString().trim();
+      final modeNameLower =
+          (modeObj['ten_che_do'] ?? _modeName).toString().trim().toLowerCase();
+
+      GameModeType? specialModeType;
+      if (modeCode.isNotEmpty) {
+        final parsed = GameModeConfig.parseType(modeCode);
+        if (parsed != GameModeType.luyenTap &&
+            parsed != GameModeType.thiThu &&
+            parsed != GameModeType.xepHang) {
+          specialModeType = parsed;
+        }
+      }
+      if (specialModeType == null) {
+        if (modeNameLower.contains('sinh tồn') ||
+            modeNameLower.contains('sinh ton') ||
+            modeNameLower.contains('survival')) {
+          specialModeType = GameModeType.sinhTon;
+        } else if (modeNameLower.contains('chớp nhoáng') ||
+            modeNameLower.contains('chop nhoang') ||
+            modeNameLower.contains('quick')) {
+          specialModeType = GameModeType.chopNhoang;
+        } else if (modeNameLower.contains('triệu phú') ||
+            modeNameLower.contains('mốc điểm') ||
+            modeNameLower.contains('millionaire')) {
+          specialModeType = GameModeType.trieuPhu;
+        } else if (modeNameLower.contains('1vs1') ||
+            modeNameLower.contains('1v1') ||
+            modeNameLower.contains('đối kháng')) {
+          specialModeType = GameModeType.dauTruong1vs1;
+        } else if (modeNameLower.contains('đấu đội') ||
+            modeNameLower.contains('team')) {
+          specialModeType = GameModeType.dauDoi;
+        }
+      }
+
+      if (specialModeType != null) {
+        final questions = await ExamService.getExamQuestions(examModel.id);
+        if (!mounted) {
+          _isNavigating = false;
+          return;
+        }
+        if (questions.isEmpty) {
+          _isNavigating = false;
+          _showSnack('Đề thi này chưa có câu hỏi nào.', isError: true);
+          return;
+        }
+
+        // Lấy tên đối thủ thật trong phòng (nếu có)
+        final others = _participants.where(
+          (p) => p['nguoi_dung_id']?.toString() != _currentUid,
+        );
+        final opponentName = others.isNotEmpty
+            ? _formatPlayerName(others.first)
+            : 'Đối thủ';
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GameModePlayScreen(
+              modeType: specialModeType!,
+              questions: questions,
+              opponentName: opponentName,
+              quizId: examModel.id,
+              quizTitle: examModel.tieuDe,
+              subjectName: examModel.tenMonHoc,
+            ),
+          ),
+        );
+        return;
+      }
 
       Navigator.pushReplacement(
         context,
