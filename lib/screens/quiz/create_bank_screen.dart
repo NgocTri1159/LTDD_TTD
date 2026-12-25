@@ -2,6 +2,7 @@ import 'dart:core';
 import 'dart:core' as core;
 import 'package:material_ui/material_ui.dart';
 import '../../services/quiz_service.dart';
+import '../../theme/app_theme.dart';
 
 class QuestionBankScreen extends StatefulWidget {
   const QuestionBankScreen({super.key});
@@ -90,6 +91,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? AppTheme.darkBackground : pageBg;
+    final surface = isDark ? AppTheme.darkSurface : Colors.white;
+    final border =
+        isDark ? AppTheme.darkCardBorder : const Color(0xFFE3E6FA);
+    final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
+    final chipBg = isDark
+        ? primaryPurple.withValues(alpha: 0.2)
+        : cardLavender;
+
     final filtered = _questions.where((q) {
       if (_searchQuery.trim().isEmpty) return true;
       final content = (q['noi_dung']?.toString() ?? '').toLowerCase();
@@ -97,19 +108,19 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: pageBg,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: surface,
         elevation: 0.5,
-        title: const Text(
+        title: Text(
           'Kho Câu Hỏi',
           style: TextStyle(
-            color: darkText,
+            color: textColor,
             fontWeight: FontWeight.w800,
             fontSize: 18,
           ),
         ),
-        iconTheme: const IconThemeData(color: darkText),
+        iconTheme: IconThemeData(color: textColor),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -120,9 +131,9 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                 margin: const EdgeInsets.all(16),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE3E6FA)),
+                  border: Border.all(color: border),
                 ),
                 child: Column(
                   children: [
@@ -205,10 +216,10 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                               return Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: surface,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: const Color(0xFFE3E6FA),
+                                    color: border,
                                   ),
                                 ),
                                 child: Column(
@@ -220,25 +231,27 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: cardLavender,
+                                        color: chipBg,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
                                         'Câu ${idx + 1}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
-                                          color: primaryPurple,
+                                          color: isDark
+                                              ? AppTheme.primaryLight
+                                              : primaryPurple,
                                         ),
                                       ),
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
                                       q['noi_dung']?.toString() ?? '',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 15,
-                                        color: darkText,
+                                        color: textColor,
                                       ),
                                     ),
                                     const SizedBox(height: 10),
@@ -256,8 +269,13 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: isRight
-                                              ? const Color(0xFFE8F5E9)
-                                              : const Color(0xFFF7F8FC),
+                                              ? (isDark
+                                                  ? const Color(0xFF2E7D32)
+                                                      .withValues(alpha: 0.25)
+                                                  : const Color(0xFFE8F5E9))
+                                              : (isDark
+                                                  ? AppTheme.darkBackground
+                                                  : const Color(0xFFF7F8FC)),
                                           borderRadius:
                                               BorderRadius.circular(10),
                                         ),
@@ -270,7 +288,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                                                       .radio_button_unchecked,
                                               size: 18,
                                               color: isRight
-                                                  ? const Color(0xFF2E7D32)
+                                                  ? const Color(0xFF4ADE80)
                                                   : Colors.grey,
                                             ),
                                             const SizedBox(width: 8),
@@ -282,7 +300,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                                                   fontWeight: isRight
                                                       ? FontWeight.w600
                                                       : FontWeight.normal,
-                                                  color: darkText,
+                                                  color: textColor,
                                                 ),
                                               ),
                                             ),

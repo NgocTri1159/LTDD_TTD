@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../../main.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_service.dart';
+import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
 import '../../services/role_service.dart';
@@ -51,10 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
   final SupabaseClient _supabase = Supabase.instance.client;
   final Random _random = Random();
   RealtimeChannel? _notificationChannel;
+  RealtimeChannel? _chatInboxChannel;
 
   int _selectedIndex = 0;
   bool _isAdminUser = false;
   bool _isQuickMatching = false;
+  int _unreadChatCount = 0;
 
   core.List<core.Map<String, dynamic>> _notifications = [];
   int get _unreadCount =>
@@ -128,7 +131,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkAdminRole();
     _loadNotifications();
     _loadStreakStats();
+    _loadUnreadChatCount();
     _subscribeRealtimeNotifications();
+    _subscribeChatInboxBadge();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final user = FirebaseAuth.instance.currentUser;
@@ -150,7 +155,28 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_notificationChannel != null) {
       _supabase.removeChannel(_notificationChannel!);
     }
+    ChatService.unsubscribe(_chatInboxChannel);
     super.dispose();
+  }
+
+  Future<void> _loadUnreadChatCount() async {
+    final email = currentUser?.email?.trim() ?? '';
+    if (email.isEmpty) return;
+    final counts = await ChatService.getUnreadCountsByFriend(email);
+    final total = counts.values.fold(0, (sum, c) => sum + c);
+    if (!mounted) return;
+    setState(() => _unreadChatCount = total);
+  }
+
+  void _subscribeChatInboxBadge() {
+    final email = currentUser?.email?.trim() ?? '';
+    if (email.isEmpty) return;
+    _chatInboxChannel = ChatService.subscribeInboxMessages(
+      myEmail: email,
+      onChanged: () {
+        if (mounted) _loadUnreadChatCount();
+      },
+    );
   }
 
   // =========================
@@ -2636,10 +2662,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        items[index]['icon'] as IconData,
-                        color: color,
-                        size: 24,
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            items[index]['icon'] as IconData,
+                            color: color,
+                            size: 24,
+                          ),
+                          if (index == 2 && _unreadChatCount > 0)
+                            Positioned(
+                              right: -7,
+                              top: -4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4.5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE53935),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _unreadChatCount > 9
+                                      ? '9+'
+                                      : '$_unreadChatCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
