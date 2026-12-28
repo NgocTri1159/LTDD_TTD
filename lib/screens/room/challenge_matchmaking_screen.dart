@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../../models/exam_model.dart';
 import '../../services/exam_service.dart';
 import '../../services/rank_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common/app_logo.dart';
 import '../quiz/quiz_taking_screen.dart';
 
 enum _MatchState { searching, found, error }
@@ -26,8 +28,6 @@ class ChallengeMatchmakingScreen extends StatefulWidget {
 
 class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
     with SingleTickerProviderStateMixin {
-  static const Color primaryPurple = Color(0xFF565CEB);
-  static const Color darkPurple = Color(0xFF2D3192);
   static const Color accentOrange = Color(0xFFF79E1B);
 
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -911,11 +911,7 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
           width: double.infinity,
           height: double.infinity,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [primaryPurple, darkPurple],
-            ),
+            gradient: AppTheme.primaryGradient,
           ),
           child: SafeArea(
             child: Center(
@@ -923,11 +919,19 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _state == _MatchState.searching
-                      ? _buildSearchingView()
-                      : _state == _MatchState.found
-                          ? _buildFoundView()
-                          : _buildErrorView(),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      const AppBrandMark(logoSize: 30, fontSize: 17),
+                      Expanded(
+                        child: _state == _MatchState.searching
+                            ? _buildSearchingView()
+                            : _state == _MatchState.found
+                                ? _buildFoundView()
+                                : _buildErrorView(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

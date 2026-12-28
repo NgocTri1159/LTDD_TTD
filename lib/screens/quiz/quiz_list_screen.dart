@@ -29,7 +29,6 @@ class QuizListScreen extends StatefulWidget {
 
 class _QuizListScreenState extends State<QuizListScreen> {
   static const Color primaryPurple = Color(0xFF565CEB);
-  static const Color darkPurple = Color(0xFF3E44C6);
   static const Color accentAmber = Color(0xFFF59E0B);
 
   late final TextEditingController _searchController;
@@ -332,11 +331,7 @@ class _QuizListScreenState extends State<QuizListScreen> {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 18),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primaryPurple, darkPurple],
-        ),
+        gradient: AppTheme.primaryGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Center(

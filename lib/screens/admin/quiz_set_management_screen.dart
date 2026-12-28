@@ -1513,7 +1513,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     final questionPayload = <core.String, dynamic>{
       'de_thi_id': deThiId,
       'mon_hoc_id': monHocId,
-      if (loaiCauHoiId != null) 'loai_cau_hoi_id': loaiCauHoiId,
+      'loai_cau_hoi_id': ?loaiCauHoiId,
       'noi_dung': uiQuestion['noi_dung'],
       if (uiQuestion['hinh_anh_url'] != null &&
           uiQuestion['hinh_anh_url'].toString().trim().isNotEmpty)

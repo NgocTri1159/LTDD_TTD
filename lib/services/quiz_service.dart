@@ -395,7 +395,7 @@ class QuizService {
         final questionPayload = <String, dynamic>{
           'de_thi_id': deThiId,
           'mon_hoc_id': resolvedMonHocId,
-          if (loaiCauHoiId != null) 'loai_cau_hoi_id': loaiCauHoiId,
+          'loai_cau_hoi_id': ?loaiCauHoiId,
           'noi_dung': q['noi_dung'],
           if (q['hinh_anh_url'] != null &&
               q['hinh_anh_url'].toString().trim().isNotEmpty)

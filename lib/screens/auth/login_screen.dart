@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/auth_controller.dart';
+import '../../widgets/common/app_logo.dart';
 import '../setting/change_password_screen.dart';
 import 'register_screen.dart';
 
@@ -85,58 +86,16 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildBrandLogo() {
     return Column(
       children: [
-        Container(
-          width: 82,
-          height: 82,
-          decoration: BoxDecoration(
-            color: cardLavender,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 3),
-            boxShadow: [
-              BoxShadow(
-                color: primaryPurple.withValues(alpha: 0.16),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              const Icon(
-                Icons.school_rounded,
-                size: 42,
-                color: primaryPurple,
-              ),
-              Positioned(
-                right: 10,
-                bottom: 10,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: accentOrange,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  child: const Icon(
-                    Icons.question_mark_rounded,
-                    size: 12,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
+        const AppLogo(size: 86, borderRadius: 24, padding: EdgeInsets.all(6)),
+        const SizedBox(height: 12),
         const Text(
           'QuizMaster',
           style: TextStyle(
+            fontFamily: 'MontserratAlternates',
             fontSize: 28,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
-            color: Color(0xFF282B78),
+            color: Color(0xFF1F2A6B),
           ),
         ),
         const SizedBox(height: 2),
@@ -144,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
           'Đăng nhập để tiếp tục hành trình',
           style: TextStyle(
             fontSize: 13.5,
-            color: Color(0xFF6E7191),
+            color: Color(0xFF5D667D),
           ),
         ),
       ],

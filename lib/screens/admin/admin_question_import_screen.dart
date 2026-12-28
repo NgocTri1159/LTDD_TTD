@@ -200,7 +200,7 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
                 : 'trung_binh',
             'giai_thich': q['giai_thich']?.toString().trim(),
             'diem': (q['diem'] as num?)?.toDouble() ?? 1.0,
-            if (defaultTypeId != null) 'loai_cau_hoi_id': defaultTypeId,
+            'loai_cau_hoi_id': ?defaultTypeId,
           };
 
           final insertedQ = await _supabase

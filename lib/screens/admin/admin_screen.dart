@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/role_service.dart';
 import '../../services/session_guard_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common/app_logo.dart';
 import '../home/home_screen.dart';
 import 'admin_question_screen.dart';
 import 'admin_subject_screen.dart';
@@ -101,11 +102,7 @@ class AdminScreen extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(18, topPadding + 12, 18, 24),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primaryPurple, darkPurple],
-        ),
+        gradient: AppTheme.primaryGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
       ),
       child: Center(
@@ -116,25 +113,7 @@ class AdminScreen extends StatelessWidget {
               // Thanh công cụ trên cùng
               Row(
                 children: [
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.bolt_rounded,
-                        color: Color(0xFFFFD54F),
-                        size: 24,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'QuizMaster',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
-                  ),
+                  const AppBrandMark(logoSize: 32, fontSize: 18),
                   const Spacer(),
                   InkWell(
                     onTap: () => _openUserMode(context),

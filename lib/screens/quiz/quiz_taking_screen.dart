@@ -548,11 +548,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 18),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primaryPurple, darkPurple],
-        ),
+        gradient: AppTheme.primaryGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Center(

@@ -30,6 +30,7 @@ import '../../models/subject_model.dart';
 import '../../services/subject_service.dart';
 import '../../screens/friends/friends_tab.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common/app_logo.dart';
 import '../admin/admin_screen.dart';
 import '../quiz/bookmarked_questions_screen.dart';
 import '../quiz/create_bank_screen.dart';
@@ -2070,16 +2071,12 @@ class _HomeScreenState extends State<HomeScreen> {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         isWide ? 28 : 20,
-        topPadding + 16,
+        topPadding + 14,
         isWide ? 28 : 20,
         22,
       ),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primaryPurple, Color(0xFF4348D1)],
-        ),
+        gradient: AppTheme.primaryGradient,
         borderRadius: BorderRadius.vertical(
           bottom: Radius.circular(28),
         ),
@@ -2088,11 +2085,37 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
+              const AppBrandMark(
+                logoSize: 28,
+                fontSize: 16.5,
+                textColor: Colors.white,
+              ),
+              const Spacer(),
+              if (_isAdminUser) ...[
+                _buildCircleHeaderButton(
+                  icon: Icons.admin_panel_settings_rounded,
+                  tooltip: 'Quay lại trang Quản trị',
+                  onTap: _backToAdminDashboard,
+                ),
+                const SizedBox(width: 8),
+              ],
+              _buildCircleHeaderButton(
+                icon: Icons.search_rounded,
+                tooltip: 'Tìm kiếm bộ đề',
+                onTap: _openAllSubjects,
+              ),
+              const SizedBox(width: 8),
+              _buildNotificationBellButton(),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
               GestureDetector(
                 onTap: _openProfileScreen,
                 child: _buildUserAvatar(
-                  size: 50,
-                  fontSize: 22,
+                  size: 48,
+                  fontSize: 21,
                   hasWhiteBorder: true,
                 ),
               ),
@@ -2113,12 +2136,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$userName!',
+                        userName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 19,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
                       ),
@@ -2126,85 +2149,67 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              if (_isAdminUser) ...[
-                _buildCircleHeaderButton(
-                  icon: Icons.admin_panel_settings_rounded,
-                  tooltip: 'Quay lại trang Quản trị',
-                  onTap: _backToAdminDashboard,
-                ),
-                const SizedBox(width: 10),
-              ],
-              _buildCircleHeaderButton(
-                icon: Icons.search_rounded,
-                tooltip: 'Tìm kiếm bộ đề',
-                onTap: _openAllSubjects,
-              ),
-              const SizedBox(width: 10),
-              _buildNotificationBellButton(),
             ],
           ),
-
-          const SizedBox(height: 22),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: _quickActions.map((item) {
-              return InkWell(
-                onTap: () {
-                  switch (item['action']) {
-                    case 'play_now':
-                      _handlePlayNowRandomRoom();
-                      break;
-                    case 'challenge':
-                      _handleRandomChallengeExam();
-                      break;
-                    case 'ranking':
-                      _openLeaderboardScreen();
-                      break;
-                    case 'statistics':
-                      _openStatisticsScreen();
-                      break;
-                  }
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: _quickActions.map((item) {
+                return Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      switch (item['action']) {
+                        case 'play_now':
+                          _handlePlayNowRandomRoom();
+                          break;
+                        case 'challenge':
+                          _handleRandomChallengeExam();
+                          break;
+                        case 'ranking':
+                          _openLeaderboardScreen();
+                          break;
+                        case 'statistics':
+                          _openStatisticsScreen();
+                          break;
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: [
+                          Icon(
+                            item['icon'] as IconData,
+                            color: Colors.white,
+                            size: 23,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item['label'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ],
-                        ),
-                        child: Icon(
-                          item['icon'] as IconData,
-                          color: primaryPurple,
-                          size: 26,
-                        ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item['label'] as String,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ],
       ),
@@ -2223,16 +2228,16 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               width: 38,
               height: 38,
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 _unreadCount > 0
                     ? Icons.notifications_active_rounded
                     : Icons.notifications_none_rounded,
-                color: primaryPurple,
-                size: 21,
+                color: Colors.white,
+                size: 20,
               ),
             ),
             if (_unreadCount > 0)
@@ -2278,14 +2283,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Container(
           width: 38,
           height: 38,
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
             shape: BoxShape.circle,
           ),
           child: Icon(
             icon,
-            color: primaryPurple,
-            size: 21,
+            color: Colors.white,
+            size: 20,
           ),
         ),
       ),
