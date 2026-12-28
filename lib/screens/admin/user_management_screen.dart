@@ -46,7 +46,9 @@ core.int getSyncedRankPoints(core.String rankDisplay, core.int currentRp) {
 }
 
 class UserManagementScreen extends StatefulWidget {
-  const UserManagementScreen({super.key});
+  final bool showBackButton;
+
+  const UserManagementScreen({super.key, this.showBackButton = true});
 
   @override
   State<UserManagementScreen> createState() => _UserManagementScreenState();
@@ -1038,23 +1040,26 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   children: [
                     Row(
                       children: [
-                        InkWell(
-                          onTap: () => Navigator.pop(context),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(12),
+                        if (widget.showBackButton && Navigator.canPop(context))
+                          InkWell(
+                            onTap: () => Navigator.pop(context),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                        ),
+                          )
+                        else
+                          const SizedBox(width: 40),
                         const Expanded(
                           child: Column(
                             children: [
@@ -1893,10 +1898,20 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
         updates['anh_dai_dien'] = _avatarUrl;
       }
 
-      if (u.containsKey('role') && !u.containsKey('vai_tro')) {
-        updates['role'] = _selectedRole;
-      } else {
-        updates['vai_tro'] = _selectedRole;
+      // Chỉ Super Admin mới được phép thay đổi vai trò (và không đổi Super Admin khác)
+      final originalRole =
+          (u['vai_tro'] ?? u['role'] ?? 'user').toString().toLowerCase();
+      if (widget.isSuperAdmin &&
+          originalRole != 'super_admin' &&
+          _selectedRole != originalRole) {
+        if (_selectedRole != 'admin' && _selectedRole != 'user') {
+          throw core.Exception('Vai trò không hợp lệ.');
+        }
+        if (u.containsKey('role') && !u.containsKey('vai_tro')) {
+          updates['role'] = _selectedRole;
+        } else {
+          updates['vai_tro'] = _selectedRole;
+        }
       }
 
       final parsedLevel = core.int.tryParse(_levelController.text.trim());
@@ -2440,9 +2455,20 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                           child: DropdownButton<core.String>(
                                             value: _selectedRole,
                                             isExpanded: true,
-                                            icon: const Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              color: primaryPurple,
+                                            icon: Icon(
+                                              widget.isSuperAdmin &&
+                                                      !isTargetSuperAdmin
+                                                  ? Icons
+                                                      .keyboard_arrow_down_rounded
+                                                  : Icons.lock_outline_rounded,
+                                              size: widget.isSuperAdmin &&
+                                                      !isTargetSuperAdmin
+                                                  ? 22
+                                                  : 17,
+                                              color: widget.isSuperAdmin &&
+                                                      !isTargetSuperAdmin
+                                                  ? primaryPurple
+                                                  : mutedText,
                                             ),
                                             style: const TextStyle(
                                               fontSize: 14,
@@ -2464,7 +2490,8 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                                   child: Text('Super Admin'),
                                                 ),
                                             ],
-                                            onChanged: isTargetSuperAdmin
+                                            onChanged: (!widget.isSuperAdmin ||
+                                                    isTargetSuperAdmin)
                                                 ? null
                                                 : (val) {
                                                     if (val != null) {
@@ -2477,6 +2504,18 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                           ),
                                         ),
                                       ),
+                                      if (!widget.isSuperAdmin &&
+                                          !isTargetSuperAdmin)
+                                        const Padding(
+                                          padding: EdgeInsets.only(top: 5),
+                                          child: Text(
+                                            'Chỉ Super Admin mới có quyền nâng lên Admin',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: mutedText,
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),

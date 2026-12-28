@@ -10,7 +10,9 @@ import '../../widgets/common/loading_widget.dart';
 import 'subject_form_screen.dart';
 
 class AdminSubjectScreen extends StatefulWidget {
-  const AdminSubjectScreen({super.key});
+  final bool showBackButton;
+
+  const AdminSubjectScreen({super.key, this.showBackButton = true});
 
   @override
   State<AdminSubjectScreen> createState() => _AdminSubjectScreenState();
@@ -224,23 +226,26 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
             children: [
               Row(
                 children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
+                  if (widget.showBackButton && Navigator.canPop(context))
+                    InkWell(
+                      onTap: () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
-                  ),
+                    )
+                  else
+                    const SizedBox(width: 40),
                   const Expanded(
                     child: Column(
                       children: [

@@ -7,9 +7,11 @@ import 'backend_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: ['email', 'profile'],
-  );
+  GoogleSignIn? _googleSignInInstance;
+
+  GoogleSignIn get _googleSignIn => _googleSignInInstance ??= GoogleSignIn(
+        scopes: ['email', 'profile'],
+      );
 
   // Theo dõi trạng thái đăng nhập
   Stream<User?> get authStateChanges => _auth.authStateChanges();

@@ -96,7 +96,9 @@ core.String normalizeExamVisibility(core.Map<core.String, dynamic> item) {
 // ============================================================================
 
 class QuizSetManagementScreen extends StatefulWidget {
-  const QuizSetManagementScreen({super.key});
+  final bool showBackButton;
+
+  const QuizSetManagementScreen({super.key, this.showBackButton = true});
 
   @override
   State<QuizSetManagementScreen> createState() =>
@@ -457,7 +459,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
             children: [
               Row(
                 children: [
-                  if (Navigator.canPop(context))
+                  if (widget.showBackButton && Navigator.canPop(context))
                     InkWell(
                       onTap: () => Navigator.pop(context),
                       borderRadius: BorderRadius.circular(12),
