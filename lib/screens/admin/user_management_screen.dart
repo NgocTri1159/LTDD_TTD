@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
 
@@ -790,19 +791,33 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       child: CircleAvatar(
                         radius: 25,
                         backgroundColor: const Color(0xFFECEEFF),
-                        backgroundImage: avatarUrl.isNotEmpty
-                            ? NetworkImage(avatarUrl)
-                            : null,
-                        child: avatarUrl.isEmpty
-                            ? Text(
+                        child: avatarUrl.isNotEmpty
+                            ? ClipOval(
+                                child: Image.network(
+                                  avatarUrl,
+                                  width: 50,
+                                  height: 50,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Text(
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'U',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 18,
+                                      color: primaryPurple,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Text(
                                 name.isNotEmpty ? name[0].toUpperCase() : 'U',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 18,
                                   color: primaryPurple,
                                 ),
-                              )
-                            : null,
+                              ),
                       ),
                     ),
                     Positioned(
@@ -1991,7 +2006,7 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          'Bạn có chắc muốn xóa tài khoản "${_nameController.text.trim()}" không? Hành động này không thể hoàn tác.',
+          'Bạn có chắc muốn xóa tài khoản "${_nameController.text.trim()}" không? Tài khoản sẽ bị xóa khỏi cả Supabase và Firebase Auth. Hành động này không thể hoàn tác.',
         ),
         actions: [
           TextButton(
@@ -2014,40 +2029,36 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
 
     setState(() => _isDeleting = true);
     try {
-      final res = await _supabase
-          .from('nguoi_dung')
-          .delete()
-          .eq('id', id)
-          .select();
+      final response = await BackendService.delete(
+        '/api/admin/users/${core.Uri.encodeComponent(id)}',
+      );
 
-      if ((res as core.List).isEmpty) {
+      core.Map<core.String, dynamic> data = {};
+      try {
+        data = jsonDecode(response.body) as core.Map<core.String, dynamic>;
+      } catch (_) {}
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          data['success'] != true) {
         throw core.Exception(
-          'Supabase từ chối xóa (hãy tắt RLS hoặc mở quyền DELETE trên bảng nguoi_dung).',
+          data['message']?.toString() ??
+              'Không thể xóa tài khoản (HTTP ${response.statusCode}).',
         );
       }
 
+      final firebaseDeleted = data['firebaseDeleted'] != false;
+      final message = data['message']?.toString() ??
+          'Đã xóa tài khoản khỏi Supabase và Firebase Auth.';
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã xóa tài khoản thành công.'),
-          backgroundColor: Colors.green,
+        SnackBar(
+          content: Text(message),
+          backgroundColor: firebaseDeleted ? Colors.green : Colors.orange,
         ),
       );
       Navigator.pop(context, true);
-    } on PostgrestException catch (e) {
-      if (!mounted) return;
-      setState(() => _isDeleting = false);
-      final isFkError = e.code == '23503';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isFkError
-                ? 'Tài khoản này đang có dữ liệu bài làm/đề thi liên kết (lỗi khóa ngoại 23503). Hãy thêm ON DELETE CASCADE trên Supabase.'
-                : 'Lỗi Supabase (${e.code ?? ''}): ${e.message}',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isDeleting = false);
@@ -2219,27 +2230,35 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                             primaryPurple.withValues(alpha: 0.3),
                                         width: 2,
                                       ),
-                                      image: _avatarUrl.isNotEmpty
-                                          ? DecorationImage(
-                                              image: NetworkImage(_avatarUrl),
-                                              fit: BoxFit.cover,
-                                            )
-                                          : null,
                                     ),
-                                    child: _isUploadingAvatar
-                                        ? const Center(
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2.5,
-                                              color: primaryPurple,
-                                            ),
-                                          )
-                                        : (_avatarUrl.isEmpty
-                                            ? const Icon(
-                                                Icons.person_rounded,
-                                                size: 46,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(22),
+                                      child: _isUploadingAvatar
+                                          ? const Center(
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.5,
                                                 color: primaryPurple,
-                                              )
-                                            : null),
+                                              ),
+                                            )
+                                          : (_avatarUrl.isNotEmpty
+                                              ? Image.network(
+                                                  _avatarUrl,
+                                                  width: 96,
+                                                  height: 96,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) =>
+                                                      const Icon(
+                                                    Icons.person_rounded,
+                                                    size: 46,
+                                                    color: primaryPurple,
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons.person_rounded,
+                                                  size: 46,
+                                                  color: primaryPurple,
+                                                )),
+                                    ),
                                   ),
                                   Positioned(
                                     right: -6,

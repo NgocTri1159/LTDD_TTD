@@ -689,6 +689,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
     return Scaffold(
       backgroundColor: bgLight,
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'admin_subject_add_fab',
         onPressed: _openAddSubject,
         backgroundColor: primaryPurple,
         foregroundColor: Colors.white,

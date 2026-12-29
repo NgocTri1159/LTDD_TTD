@@ -432,6 +432,134 @@ app.get(
 );
 
 // ==========================================
+// 9.5. API XÓA NGƯỜI DÙNG (SUPABASE + FIREBASE AUTH)
+// ==========================================
+
+app.delete(
+  '/api/admin/users/:uid',
+  verifyFirebaseToken,
+  verifyUserStatus,
+  requireAdmin,
+  async (req, res) => {
+    const targetUid = String(req.params.uid || '').trim();
+    if (!targetUid) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thiếu mã người dùng (uid).',
+      });
+    }
+
+    if (targetUid === req.user.id) {
+      return res.status(400).json({
+        success: false,
+        message: 'Không thể tự xóa tài khoản đang đăng nhập.',
+      });
+    }
+
+    try {
+      const { data: targetUser, error: lookupError } = await supabase
+        .from('nguoi_dung')
+        .select('id, email, vai_tro')
+        .eq('id', targetUid)
+        .maybeSingle();
+
+      if (lookupError) {
+        console.error('DELETE USER LOOKUP ERROR:', lookupError);
+        return res.status(503).json({
+          success: false,
+          message: 'Không thể kiểm tra thông tin tài khoản.',
+        });
+      }
+
+      if (!targetUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy tài khoản trên hệ thống.',
+        });
+      }
+
+      const targetRole = String(targetUser.vai_tro || 'user').toLowerCase();
+      const requesterRole = String(req.user.vaiTro || 'user').toLowerCase();
+
+      if (targetRole === 'super_admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Không thể xóa tài khoản Super Admin.',
+        });
+      }
+
+      if (targetRole === 'admin' && requesterRole !== 'super_admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Chỉ Super Admin mới có quyền xóa tài khoản Admin.',
+        });
+      }
+
+      // 1. Xóa trên Supabase trước để tránh lệch dữ liệu nếu vướng khóa ngoại (23503)
+      const { data: deletedRows, error: deleteError } = await supabase
+        .from('nguoi_dung')
+        .delete()
+        .eq('id', targetUid)
+        .select('id');
+
+      if (deleteError) {
+        console.error('DELETE USER SUPABASE ERROR:', deleteError);
+        if (deleteError.code === '23503') {
+          return res.status(409).json({
+            success: false,
+            code: '23503',
+            message:
+              'Tài khoản này đang có dữ liệu bài làm/đề thi liên kết (lỗi khóa ngoại 23503). Hãy thêm ON DELETE CASCADE trên Supabase.',
+          });
+        }
+        return res.status(500).json({
+          success: false,
+          message: `Không thể xóa tài khoản trên Supabase: ${deleteError.message}`,
+        });
+      }
+
+      if (!deletedRows || deletedRows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy tài khoản để xóa trên Supabase.',
+        });
+      }
+
+      // 2. Xóa trên Firebase Auth
+      let firebaseDeleted = false;
+      try {
+        await auth.deleteUser(targetUid);
+        firebaseDeleted = true;
+      } catch (fbError) {
+        if (fbError && fbError.code === 'auth/user-not-found') {
+          firebaseDeleted = true;
+        } else {
+          console.error('DELETE USER FIREBASE ERROR:', fbError);
+          return res.json({
+            success: true,
+            firebaseDeleted: false,
+            message:
+              'Đã xóa trên Supabase nhưng không thể xóa trên Firebase Auth. Vui lòng xóa thủ công trên Firebase Console.',
+          });
+        }
+      }
+
+      return res.json({
+        success: true,
+        firebaseDeleted,
+        message: 'Đã xóa tài khoản khỏi cả Supabase và Firebase Auth.',
+      });
+    } catch (error) {
+      console.error('DELETE USER ERROR:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Lỗi máy chủ khi xóa tài khoản.',
+      });
+    }
+  }
+);
+
+// ==========================================
 // 10. KHỞI ĐỘNG SERVER
 // ==========================================
 

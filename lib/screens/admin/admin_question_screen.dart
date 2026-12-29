@@ -851,6 +851,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
     return Scaffold(
       backgroundColor: bgLight,
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'admin_question_add_fab',
         onPressed: _openAddQuestion,
         backgroundColor: primaryPurple,
         foregroundColor: Colors.white,

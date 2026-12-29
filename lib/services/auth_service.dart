@@ -51,12 +51,10 @@ class AuthService {
       // 3. Gọi Backend cấp quyền authenticated
       await BackendService.provisionRole();
 
-      // 4. Đồng bộ hồ sơ sang Supabase
-      await SupabaseService.syncUserProfile(
-        hoTen: fullName.trim(),
-      );
+      // Lưu ý: Không đồng bộ hồ sơ sang bảng `nguoi_dung` trên Supabase ở bước này.
+      // Chỉ đồng bộ sau khi người dùng đã xác minh email thành công.
 
-      // 5. Gửi email xác minh
+      // 4. Gửi email xác minh
       try {
         await user.sendEmailVerification();
         debugPrint('DA GUI EMAIL XAC MINH THANH CONG');
@@ -104,6 +102,11 @@ class AuthService {
         if (tokenResult.claims?['role'] != 'authenticated') {
           await BackendService.provisionRole();
           tokenResult = await user.getIdTokenResult(true);
+        }
+
+        // Chỉ đồng bộ hồ sơ sang Supabase khi email đã được xác minh
+        if (user.emailVerified) {
+          await syncVerifiedUserProfile();
         }
 
         debugPrint('========== FIREBASE CLAIMS ==========');
@@ -244,6 +247,19 @@ class AuthService {
   // Gửi email xác minh lại
   Future<void> sendVerificationEmail() async {
     await _auth.currentUser?.sendEmailVerification();
+  }
+
+  // Đồng bộ hồ sơ sang Supabase sau khi email đã được xác minh
+  Future<void> syncVerifiedUserProfile() async {
+    final user = _auth.currentUser;
+    if (user == null || !user.emailVerified) return;
+
+    final displayName = (user.displayName != null &&
+            user.displayName!.trim().isNotEmpty)
+        ? user.displayName!.trim()
+        : (user.email?.split('@').first ?? 'Người dùng QuizMaster');
+
+    await SupabaseService.syncUserProfile(hoTen: displayName);
   }
 
   // Tải lại trạng thái xác minh từ Firebase

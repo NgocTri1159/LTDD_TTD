@@ -182,6 +182,7 @@ class AuthController extends ChangeNotifier {
       await _authService.reloadUser();
       final isVerified = _authService.currentUser?.emailVerified ?? false;
       if (isVerified) {
+        await _authService.syncVerifiedUserProfile();
         return const AuthActionResult.success(
           'Xác minh email thành công!',
         );

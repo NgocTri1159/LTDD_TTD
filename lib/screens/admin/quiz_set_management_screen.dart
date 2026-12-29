@@ -1093,6 +1093,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
     return Scaffold(
       backgroundColor: bgLight,
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'admin_quiz_set_add_fab',
         onPressed: () => _openQuizSetDetail(),
         backgroundColor: primaryPurple,
         foregroundColor: Colors.white,

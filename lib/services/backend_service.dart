@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
@@ -76,6 +76,9 @@ class BackendService {
       case 'PATCH':
         requestFuture = http.patch(uri, headers: headers, body: body);
         break;
+      case 'DELETE':
+        requestFuture = http.delete(uri, headers: headers, body: body);
+        break;
       default:
         throw core.Exception('Unsupported HTTP method: $method');
     }
@@ -152,6 +155,13 @@ class BackendService {
     core.Map<core.String, core.String>? extraHeaders,
   }) =>
       _authorizedRequest('PATCH', path, body: body, extraHeaders: extraHeaders);
+
+  static core.Future<http.Response> delete(
+    core.String path, {
+    core.Object? body,
+    core.Map<core.String, core.String>? extraHeaders,
+  }) =>
+      _authorizedRequest('DELETE', path, body: body, extraHeaders: extraHeaders);
 
   // Upload ảnh hoặc âm thanh lên Supabase thông qua Backend API
   static core.Future<core.Map<core.String, dynamic>> uploadFile({

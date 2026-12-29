@@ -69,9 +69,8 @@ class _VerificationScreenState extends State<VerificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Thanh điều hướng trên cùng đồng bộ Figma
+                  // Thanh điều hướng trên cùng (đã bỏ nút Đăng xuất)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
                         icon: const Icon(
@@ -80,21 +79,6 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         ),
                         tooltip: 'Quay lại đăng nhập',
                         onPressed: _logout,
-                      ),
-                      TextButton.icon(
-                        onPressed: _logout,
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          size: 18,
-                          color: Color(0xFFE53935),
-                        ),
-                        label: const Text(
-                          'Đăng xuất',
-                          style: TextStyle(
-                            color: Color(0xFFE53935),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ],
                   ),

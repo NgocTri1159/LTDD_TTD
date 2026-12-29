@@ -40,35 +40,65 @@ class RoleService {
     // Đảm bảo Supabase sử dụng Firebase ID Token hiện tại
     await firebaseUser.getIdToken();
 
-    // Gọi RPC kiểm tra trạng thái tài khoản
-    final response = await _supabase.rpc('check_account_access');
+    // Gọi RPC kiểm tra trạng thái tài khoản; nếu Supabase chưa cấp quyền EXECUTE (42501)
+    // thì fallback sang truy vấn trực tiếp bảng nguoi_dung.
+    try {
+      final response = await _supabase.rpc('check_account_access');
 
-    if (response is! List || response.isEmpty) {
-      throw AccountProfileNotFoundException();
+      if (response is! List || response.isEmpty) {
+        throw AccountProfileNotFoundException();
+      }
+
+      final result = Map<String, dynamic>.from(response.first as Map);
+
+      final accountExists = result['account_exists'] == true;
+      final accountActive = result['account_active'] == true;
+      final role = result['account_role'] as String?;
+
+      // Không tìm thấy hồ sơ
+      if (!accountExists) {
+        throw AccountProfileNotFoundException();
+      }
+
+      // Tài khoản đã bị khóa
+      if (!accountActive) {
+        throw AccountLockedException();
+      }
+
+      // Kiểm tra vai trò
+      if (role != 'super_admin' && role != 'admin' && role != 'user') {
+        throw Exception('Vai trò tài khoản không hợp lệ.');
+      }
+
+      return role!;
+    } on PostgrestException catch (e) {
+      if (e.code != '42501') rethrow;
+
+      final row = await _supabase
+          .from('nguoi_dung')
+          .select('vai_tro, trang_thai, bi_khoa')
+          .eq('id', firebaseUser.uid)
+          .maybeSingle();
+
+      if (row == null) {
+        throw AccountProfileNotFoundException();
+      }
+
+      final statusStr = (row['trang_thai'] ?? '').toString().trim().toLowerCase();
+      final isActive = statusStr == 'active' || row['trang_thai'] == true;
+      final isLocked = row['bi_khoa'] == true;
+
+      if (!isActive || isLocked) {
+        throw AccountLockedException();
+      }
+
+      final role = (row['vai_tro'] ?? '').toString().trim().toLowerCase();
+      if (role != 'super_admin' && role != 'admin' && role != 'user') {
+        throw Exception('Vai trò tài khoản không hợp lệ.');
+      }
+
+      return role;
     }
-
-    final result = Map<String, dynamic>.from(response.first as Map);
-
-    final accountExists = result['account_exists'] == true;
-    final accountActive = result['account_active'] == true;
-    final role = result['account_role'] as String?;
-
-    // Không tìm thấy hồ sơ
-    if (!accountExists) {
-      throw AccountProfileNotFoundException();
-    }
-
-    // Tài khoản đã bị khóa
-    if (!accountActive) {
-      throw AccountLockedException();
-    }
-
-    // Kiểm tra vai trò
-    if (role != 'super_admin' && role != 'admin' && role != 'user') {
-      throw Exception('Vai trò tài khoản không hợp lệ.');
-    }
-
-    return role!;
   }
 
   // Kiểm tra Super Admin
