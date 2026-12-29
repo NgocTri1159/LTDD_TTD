@@ -297,4 +297,41 @@ class BackendService {
       fallbackError: 'Không thể đặt lại mật khẩu.',
     );
   }
+
+  // =========================
+  // ĐĂNG KÝ TÀI KHOẢN QUA EMAIL OTP (XÁC THỰC TRƯỚC KHI TẠO USER)
+  // =========================
+  static core.Future<void> sendRegisterOtp({
+    required core.String fullName,
+    required core.String email,
+    required core.String password,
+  }) async {
+    await _postPublicJson(
+      '/api/auth/send-register-otp',
+      {
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'password': password,
+      },
+      fallbackError: 'Không thể gửi mã xác nhận OTP.',
+    );
+  }
+
+  static core.Future<void> registerWithOtp({
+    required core.String fullName,
+    required core.String email,
+    required core.String password,
+    required core.String otp,
+  }) async {
+    await _postPublicJson(
+      '/api/auth/register-with-otp',
+      {
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'password': password,
+        'otp': otp.trim(),
+      },
+      fallbackError: 'Không thể hoàn tất đăng ký.',
+    );
+  }
 }

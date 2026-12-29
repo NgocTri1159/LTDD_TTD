@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../controllers/auth_controller.dart';
+
+import '../../services/backend_service.dart';
 import '../../widgets/common/app_logo.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -14,37 +18,127 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _otpController = TextEditingController();
 
-  final AuthController _authController = AuthController();
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreedToTerms = false;
+  bool _isLoading = false;
+  bool _isOtpStep = false;
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
 
   static const Color primaryPurple = Color(0xFF565CEB);
   static const Color darkText = Color(0xFF1E1E2C);
   static const Color pageBg = Color(0xFFF9FAFF);
 
-  Future<void> _register() async {
+  @override
+  void initState() {
+    super.initState();
+    BackendService.warmUp();
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds -= 1);
+      }
+    });
+  }
+
+  String? _validateForm() {
+    final fullName = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmController.text;
+
+    if (fullName.isEmpty) return 'Vui lòng nhập họ và tên.';
+    if (email.isEmpty || !email.contains('@')) return 'Vui lòng nhập email hợp lệ.';
+    if (password.length < 6) return 'Mật khẩu phải có ít nhất 6 ký tự.';
+    if (password != confirmPassword) return 'Mật khẩu xác nhận không khớp.';
     if (!_agreedToTerms) {
-      _showMessage(
-        'Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục.',
-        isError: true,
-      );
+      return 'Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục.';
+    }
+    return null;
+  }
+
+  Future<void> _sendOtp() async {
+    final error = _validateForm();
+    if (error != null) {
+      _showMessage(error, isError: true);
       return;
     }
 
-    final result = await _authController.register(
-      fullName: _nameController.text,
-      email: _emailController.text,
-      password: _passwordController.text,
-      confirmPassword: _confirmController.text,
-    );
+    setState(() => _isLoading = true);
+    try {
+      await BackendService.sendRegisterOtp(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
 
-    if (!mounted) return;
-    _showMessage(result.message, isError: !result.isSuccess);
+      if (!mounted) return;
+      _startResendCooldown();
+      setState(() {
+        _isOtpStep = true;
+        _otpController.clear();
+      });
+      _showMessage('Đã gửi mã OTP gồm 4 chữ số tới email của bạn.');
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
-    if (result.isSuccess) {
+  Future<void> _verifyAndRegister() async {
+    final otp = _otpController.text.trim();
+    if (otp.length != 4) {
+      _showMessage('Vui lòng nhập đủ 4 chữ số mã OTP.', isError: true);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await BackendService.registerWithOtp(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        otp: otp,
+      );
+
+      // Đăng nhập luôn để vào thẳng app vì email đã được xác thực bằng OTP
+      try {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      } catch (_) {}
+
+      if (!mounted) return;
+      _showMessage('Đăng ký và xác thực email thành công!');
       Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -83,11 +177,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
-    _authController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
@@ -283,7 +378,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _confirmController,
                           obscureText: _obscureConfirm,
                           textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _register(),
+                          onSubmitted: (_) => _isOtpStep ? _verifyAndRegister() : _sendOtp(),
                           style: const TextStyle(fontSize: 14.5, color: darkText),
                           decoration: _inputDecoration(
                             hint: 'Xác nhận mật khẩu',
@@ -306,123 +401,220 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         const SizedBox(height: 14),
 
-                        // Checkbox điều khoản sử dụng
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              _agreedToTerms = !_agreedToTerms;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
+                        if (_isOtpStep) ...[
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F4FF),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: primaryPurple.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: Checkbox(
-                                    value: _agreedToTerms,
-                                    activeColor: primaryPurple,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    side: const BorderSide(
-                                      color: Color(0xFFB8BBD8),
-                                      width: 1.5,
-                                    ),
-                                    onChanged: (value) {
-                                      setState(() {
-                                        _agreedToTerms = value ?? false;
-                                      });
-                                    },
+                                Text(
+                                  'Nhập mã OTP gồm 4 chữ số đã gửi tới ${_emailController.text.trim()}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: darkText,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Wrap(
-                                    children: [
-                                      const Text(
-                                        'Tôi đồng ý với ',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: darkText,
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () => _showMessage(
-                                          'Điều khoản sử dụng dịch vụ QuizMaster.',
-                                        ),
-                                        child: const Text(
-                                          'Điều khoản sử dụng',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: primaryPurple,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _otpController,
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 4,
+                                  textAlign: TextAlign.center,
+                                  onSubmitted: (_) => _verifyAndRegister(),
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 10,
+                                    color: primaryPurple,
                                   ),
+                                  decoration: InputDecoration(
+                                    counterText: '',
+                                    hintText: '• • • •',
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFFD5D8EE),
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFFD5D8EE),
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: primaryPurple,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _isLoading
+                                          ? null
+                                          : () => setState(
+                                                () => _isOtpStep = false,
+                                              ),
+                                      child: const Text(
+                                        'Sửa thông tin',
+                                        style: TextStyle(fontSize: 12.5),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: (_isLoading ||
+                                              _resendSeconds > 0)
+                                          ? null
+                                          : _sendOtp,
+                                      child: Text(
+                                        _resendSeconds > 0
+                                            ? 'Gửi lại (${_resendSeconds}s)'
+                                            : 'Gửi lại mã',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Nút Đăng ký có đổ bóng
-                        AnimatedBuilder(
-                          animation: _authController,
-                          builder: (context, _) {
-                            return Container(
-                              height: 52,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: _authController.isLoading
-                                    ? []
-                                    : [
-                                        BoxShadow(
-                                          color: primaryPurple
-                                              .withValues(alpha: 0.3),
-                                          blurRadius: 14,
-                                          offset: const Offset(0, 6),
+                          const SizedBox(height: 16),
+                        ] else ...[
+                          // Checkbox điều khoản sử dụng
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                _agreedToTerms = !_agreedToTerms;
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: Checkbox(
+                                      value: _agreedToTerms,
+                                      activeColor: primaryPurple,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      side: const BorderSide(
+                                        color: Color(0xFFB8BBD8),
+                                        width: 1.5,
+                                      ),
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _agreedToTerms = value ?? false;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Wrap(
+                                      children: [
+                                        const Text(
+                                          'Tôi đồng ý với ',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: darkText,
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          onTap: () => _showMessage(
+                                            'Điều khoản sử dụng dịch vụ QuizMaster.',
+                                          ),
+                                          child: const Text(
+                                            'Điều khoản sử dụng',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: primaryPurple,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         ),
                                       ],
-                              ),
-                              child: ElevatedButton(
-                                onPressed: _authController.isLoading
-                                    ? null
-                                    : _register,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryPurple,
-                                  foregroundColor: Colors.white,
-                                  disabledBackgroundColor:
-                                      primaryPurple.withValues(alpha: 0.5),
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                    ),
                                   ),
-                                ),
-                                child: _authController.isLoading
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2.5,
-                                        ),
-                                      )
-                                    : const Text(
-                                        'Đăng ký',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                ],
                               ),
-                            );
-                          },
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+
+                        // Nút Gửi OTP / Xác nhận tạo tài khoản
+                        Container(
+                          height: 52,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: _isLoading
+                                ? []
+                                : [
+                                    BoxShadow(
+                                      color:
+                                          primaryPurple.withValues(alpha: 0.3),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                          ),
+                          child: ElevatedButton(
+                            onPressed: _isLoading
+                                ? null
+                                : (_isOtpStep ? _verifyAndRegister : _sendOtp),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryPurple,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor:
+                                  primaryPurple.withValues(alpha: 0.5),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : Text(
+                                    _isOtpStep
+                                        ? 'Xác nhận & Tạo tài khoản'
+                                        : 'Gửi mã xác nhận OTP',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
                         ),
                       ],
                     ),

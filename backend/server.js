@@ -55,6 +55,7 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
 const otpStore = new Map();
+const registerOtpStore = new Map();
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -76,6 +77,11 @@ setInterval(() => {
   for (const [key, record] of otpStore.entries()) {
     if (now > record.expiresAt) {
       otpStore.delete(key);
+    }
+  }
+  for (const [key, record] of registerOtpStore.entries()) {
+    if (now > record.expiresAt) {
+      registerOtpStore.delete(key);
     }
   }
 }, 5 * 60 * 1000).unref();
@@ -392,6 +398,204 @@ app.post('/api/auth/reset-password-with-otp', async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Không thể cập nhật mật khẩu. Vui lòng thử lại sau.',
+    });
+  }
+});
+
+// ==========================================
+// 7.6. API ĐĂNG KÝ BẰNG OTP EMAIL (XÁC THỰC TRƯỚC KHI TẠO USER)
+// ==========================================
+
+app.post('/api/auth/send-register-otp', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const fullName = String(req.body.fullName || '').trim();
+  const password = String(req.body.password || '');
+
+  try {
+    if (!fullName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập họ và tên.',
+      });
+    }
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email không hợp lệ.',
+      });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu phải có ít nhất 6 ký tự.',
+      });
+    }
+
+    // Giới hạn tần suất gửi lại OTP (chống spam)
+    const existing = registerOtpStore.get(email);
+    if (existing && Date.now() - (existing.lastSentAt || 0) < OTP_COOLDOWN_MS) {
+      const waitSeconds = Math.ceil(
+        (OTP_COOLDOWN_MS - (Date.now() - existing.lastSentAt)) / 1000
+      );
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${waitSeconds} giây trước khi gửi lại mã.`,
+      });
+    }
+
+    // Kiểm tra email đã tồn tại trên Firebase Auth chưa
+    let alreadyExists = false;
+    try {
+      await auth.getUserByEmail(email);
+      alreadyExists = true;
+    } catch (lookupErr) {
+      if (!lookupErr || lookupErr.code !== 'auth/user-not-found') {
+        throw lookupErr;
+      }
+    }
+
+    if (alreadyExists) {
+      return res.status(409).json({
+        success: false,
+        message: 'Email này đã được đăng ký tài khoản.',
+      });
+    }
+
+    const otp = generateSecureOtp();
+    registerOtpStore.set(email, {
+      otp,
+      attempts: 0,
+      lastSentAt: Date.now(),
+      expiresAt: Date.now() + OTP_TTL_MS,
+    });
+
+    await sendOtpViaGoogleAppsScript(email, otp);
+
+    return res.json({
+      success: true,
+      message: 'Đã gửi mã xác nhận gồm 4 chữ số tới email.',
+    });
+  } catch (error) {
+    if (email) registerOtpStore.delete(email);
+    console.error('SEND REGISTER OTP ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể gửi email xác nhận. Vui lòng thử lại sau.',
+    });
+  }
+});
+
+app.post('/api/auth/register-with-otp', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const fullName = String(req.body.fullName || '').trim();
+  const password = String(req.body.password || '');
+  const otp = String(req.body.otp || '').trim();
+
+  if (!fullName) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập họ và tên.',
+    });
+  }
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email không hợp lệ.',
+    });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({
+      success: false,
+      message: 'Mật khẩu phải có ít nhất 6 ký tự.',
+    });
+  }
+
+  const record = registerOtpStore.get(email);
+  if (!record || Date.now() > record.expiresAt) {
+    registerOtpStore.delete(email);
+    return res.status(400).json({
+      success: false,
+      message: 'Mã xác nhận không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại mã mới.',
+    });
+  }
+
+  if (!isOtpMatch(record.otp, otp)) {
+    record.attempts = (record.attempts || 0) + 1;
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      registerOtpStore.delete(email);
+      return res.status(429).json({
+        success: false,
+        message: 'Bạn đã nhập sai quá số lần cho phép. Vui lòng gửi lại mã mới.',
+      });
+    }
+    return res.status(400).json({
+      success: false,
+      message: `Mã xác nhận không chính xác. Còn ${OTP_MAX_ATTEMPTS - record.attempts} lần thử.`,
+    });
+  }
+
+  let createdUid = null;
+  try {
+    // Tạo user Firebase với emailVerified: true (vì đã xác thực OTP trước)
+    const userRecord = await auth.createUser({
+      email,
+      password,
+      displayName: fullName,
+      emailVerified: true,
+    });
+    createdUid = userRecord.uid;
+
+    // Gắn custom claim authenticated ngay để dùng Supabase RLS/API
+    await auth.setCustomUserClaims(createdUid, {
+      role: 'authenticated',
+    });
+
+    // Đồng bộ hồ sơ vào bảng nguoi_dung trên Supabase
+    const { error: upsertError } = await supabase
+      .from('nguoi_dung')
+      .upsert(
+        {
+          id: createdUid,
+          email,
+          ho_ten: fullName,
+          vai_tro: 'user',
+          trang_thai: 'active',
+          bi_khoa: false,
+        },
+        { onConflict: 'id' }
+      );
+
+    if (upsertError) {
+      console.error('REGISTER SUPABASE UPSERT ERROR:', upsertError);
+      // Rollback Firebase user để không bị lệch dữ liệu
+      await auth.deleteUser(createdUid).catch(() => {});
+      return res.status(500).json({
+        success: false,
+        message: 'Không thể lưu hồ sơ người dùng. Vui lòng thử lại sau.',
+      });
+    }
+
+    registerOtpStore.delete(email);
+
+    return res.json({
+      success: true,
+      message: 'Đăng ký và xác thực email thành công!',
+    });
+  } catch (error) {
+    if (error && error.code === 'auth/email-already-exists') {
+      registerOtpStore.delete(email);
+      return res.status(409).json({
+        success: false,
+        message: 'Email này đã được đăng ký tài khoản.',
+      });
+    }
+    if (createdUid) {
+      await auth.deleteUser(createdUid).catch(() => {});
+    }
+    console.error('REGISTER WITH OTP ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể tạo tài khoản. Vui lòng thử lại sau.',
     });
   }
 });
