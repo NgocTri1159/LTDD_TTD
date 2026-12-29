@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/question_model.dart';
 import '../../services/bookmark_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/chat/voice_message_bubble.dart';
 
 class FlashcardScreen extends StatefulWidget {
   final String title;
@@ -484,6 +485,54 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                     height: 1.45,
                                                   ),
                                                 ),
+                                                if (currentQuestion.amThanhUrl !=
+                                                        null &&
+                                                    currentQuestion.amThanhUrl!
+                                                        .trim()
+                                                        .isNotEmpty) ...[
+                                                  const SizedBox(height: 18),
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 10,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: isDark
+                                                          ? AppTheme
+                                                              .darkBackground
+                                                          : const Color(
+                                                              0xFFEEF2FF,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        12,
+                                                      ),
+                                                      border: Border.all(
+                                                        color: borderColor,
+                                                      ),
+                                                    ),
+                                                    child: VoiceMessageBubble(
+                                                      key: ValueKey(
+                                                        'fc_audio_${currentQuestion.id}',
+                                                      ),
+                                                      url: currentQuestion
+                                                          .amThanhUrl!
+                                                          .trim(),
+                                                      durationSeconds: 30,
+                                                      isMe: false,
+                                                      primaryColor: isDark
+                                                          ? AppTheme
+                                                              .primaryLight
+                                                          : primaryPurple,
+                                                      textColor: textColor,
+                                                      subColor: subColor,
+                                                      label:
+                                                          'Nghe âm thanh câu hỏi',
+                                                      expand: true,
+                                                    ),
+                                                  ),
+                                                ],
                                               ] else ...[
                                                 Text(
                                                   _getCorrectAnswerText(

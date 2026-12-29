@@ -6,6 +6,7 @@ import '../../models/game_mode_model.dart';
 import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
 import '../../theme/app_theme.dart';
+import '../ranking/exam_leaderboard_screen.dart';
 import 'flashcard_screen.dart';
 import 'game_mode_play_screen.dart';
 import 'quiz_review_screen.dart';
@@ -94,6 +95,19 @@ class _QuizListScreenState extends State<QuizListScreen> {
       default:
         return const Color(0xFFD97706);
     }
+  }
+
+  void _openExamLeaderboard(ExamModel exam) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ExamLeaderboardScreen(
+          examId: exam.id,
+          examTitle: exam.tieuDe,
+          subjectName: exam.tenMonHoc ?? widget.subjectName,
+        ),
+      ),
+    );
   }
 
   void _openExamReviews(ExamModel exam) {
@@ -884,6 +898,39 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                                             0xFF475569,
                                                           ),
                                                   ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 18,
+                                        color: cardBorder,
+                                      ),
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () =>
+                                              _openExamLeaderboard(exam),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: const Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.leaderboard_rounded,
+                                                size: 17,
+                                                color: Color(0xFF0F9D6B),
+                                              ),
+                                              SizedBox(width: 5),
+                                              Text(
+                                                'BXH',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF0F9D6B),
                                                 ),
                                               ),
                                             ],

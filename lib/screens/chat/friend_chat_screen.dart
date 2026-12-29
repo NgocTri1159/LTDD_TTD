@@ -1,13 +1,22 @@
+import 'dart:async';
 import 'dart:math';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/rank_service.dart';
+import '../../services/voice_message_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/chat/voice_message_bubble.dart';
 import '../room/room_lobby_screen.dart';
 
 class FriendChatScreen extends StatefulWidget {
@@ -40,6 +49,146 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
   bool _isSending = false;
   bool _isInviting = false;
   String? _errorMessage;
+
+  // Thu âm tin nhắn thoại
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  bool _isRecording = false;
+  bool _isUploadingVoice = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+
+  Future<void> _startVoiceRecording() async {
+    if (_isRecording || _isUploadingVoice || _isSending) return;
+    try {
+      final hasPerm = await _audioRecorder.hasPermission();
+      if (!hasPerm) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng cấp quyền micro để thu âm tin nhắn thoại.'),
+            backgroundColor: Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      String recordPath = '';
+      if (kIsWeb) {
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.opus),
+          path: '',
+        );
+      } else {
+        final dir = await getTemporaryDirectory();
+        recordPath =
+            '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc),
+          path: recordPath,
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+      });
+
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_isRecording) return;
+        setState(() => _recordSeconds++);
+        if (_recordSeconds >= 120) {
+          _stopAndSendVoiceRecording();
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể bắt đầu thu âm: $e'),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    _recordTimer?.cancel();
+    try {
+      await _audioRecorder.cancel();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+    }
+  }
+
+  Future<void> _stopAndSendVoiceRecording() async {
+    if (!_isRecording) return;
+    _recordTimer?.cancel();
+    final duration = _recordSeconds < 1 ? 1 : _recordSeconds;
+
+    setState(() {
+      _isRecording = false;
+      _isUploadingVoice = true;
+    });
+
+    try {
+      final path = await _audioRecorder.stop();
+      if (path == null || path.isEmpty) {
+        throw Exception('Không thu được file ghi âm.');
+      }
+
+      Uint8List bytes;
+      String ext;
+      String mimeType;
+      if (kIsWeb) {
+        final resp = await http.get(Uri.parse(path));
+        bytes = resp.bodyBytes;
+        ext = 'webm';
+        mimeType = 'audio/webm';
+      } else {
+        bytes = await XFile(path).readAsBytes();
+        ext = 'm4a';
+        mimeType = 'audio/mp4';
+      }
+
+      final url = await VoiceMessageService.uploadVoiceBytes(
+        bytes: bytes,
+        extension: ext,
+        mimeType: mimeType,
+      );
+
+      final encoded = VoiceMessageService.encode(
+        url: url,
+        durationSeconds: duration,
+      );
+      await _sendMessage(encoded);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể gửi ghi âm: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingVoice = false;
+          _recordSeconds = 0;
+        });
+      }
+    }
+  }
 
   Future<void> _inviteFriendToChallenge() async {
     if (_isInviting) return;
@@ -156,6 +305,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _audioRecorder.dispose();
     ChatService.unsubscribe(_channel);
     _inputController.dispose();
     _scrollController.dispose();
@@ -261,10 +412,13 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
               myUser!.displayName!.trim().isNotEmpty)
           ? myUser.displayName!.trim()
           : _myEmail.split('@').first;
+      final voiceParsed = VoiceMessageService.parse(text);
       NotificationService.sendNewMessageNotification(
         receiverEmail: widget.friendEmail,
         senderName: myName,
-        messagePreview: text,
+        messagePreview: voiceParsed != null
+            ? '🎤 Tin nhắn thoại (${VoiceMessageService.formatDuration(voiceParsed.durationSeconds)})'
+            : text,
       );
     } catch (e) {
       if (!mounted) return;
@@ -515,6 +669,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
                                   .toLowerCase();
                               final isMe = sender == _myEmail;
                               final timeText = _formatTime(msg['ngay_tao']);
+                              final voiceMsg =
+                                  VoiceMessageService.parse(msg['noi_dung']);
 
                               return Align(
                                 alignment: isMe
@@ -548,14 +704,26 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
                                         ? CrossAxisAlignment.end
                                         : CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        (msg['noi_dung'] ?? '').toString(),
-                                        style: TextStyle(
-                                          color: isMe ? Colors.white : textColor,
-                                          fontSize: 14.5,
-                                          height: 1.35,
+                                      if (voiceMsg != null)
+                                        VoiceMessageBubble(
+                                          url: voiceMsg.url,
+                                          durationSeconds:
+                                              voiceMsg.durationSeconds,
+                                          isMe: isMe,
+                                          primaryColor: primaryPurple,
+                                          textColor: textColor,
+                                          subColor: subColor,
+                                        )
+                                      else
+                                        Text(
+                                          (msg['noi_dung'] ?? '').toString(),
+                                          style: TextStyle(
+                                            color:
+                                                isMe ? Colors.white : textColor,
+                                            fontSize: 14.5,
+                                            height: 1.35,
+                                          ),
                                         ),
-                                      ),
                                       if (timeText.isNotEmpty) ...[
                                         const SizedBox(height: 4),
                                         Text(
@@ -586,58 +754,136 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
               color: surface,
               border: Border(top: BorderSide(color: borderColor)),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendMessage(),
-                    minLines: 1,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: 'Nhập tin nhắn...',
-                      filled: true,
-                      fillColor: bg,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+            child: _isRecording
+                ? Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Hủy ghi âm',
+                        onPressed: _cancelVoiceRecording,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Color(0xFFDC2626),
+                        ),
                       ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide.none,
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFDC2626),
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Material(
-                  color: primaryPurple,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _isSending ? null : () => _sendMessage(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(11),
-                      child: _isSending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Đang ghi âm... ${VoiceMessageService.formatDuration(_recordSeconds)}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: const Color(0xFF16A34A),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _stopAndSendVoiceRecording,
+                          child: const Padding(
+                            padding: EdgeInsets.all(11),
+                            child: Icon(
                               Icons.send_rounded,
                               color: Colors.white,
                               size: 20,
                             ),
-                    ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Material(
+                        color: _isUploadingVoice
+                            ? Colors.grey.shade300
+                            : primaryPurple.withValues(alpha: 0.12),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _isUploadingVoice
+                              ? null
+                              : _startVoiceRecording,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: _isUploadingVoice
+                                ? const SizedBox(
+                                    width: 19,
+                                    height: 19,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: primaryPurple,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.mic_rounded,
+                                    color: primaryPurple,
+                                    size: 21,
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _inputController,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _sendMessage(),
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            hintText: 'Nhập tin nhắn...',
+                            filled: true,
+                            fillColor: bg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Material(
+                        color: primaryPurple,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _isSending ? null : () => _sendMessage(),
+                          child: Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: _isSending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.send_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ],
       ),

@@ -10,6 +10,7 @@ import '../../models/quiz_submission_result_model.dart';
 import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
 import '../../services/rank_service.dart';
+import '../ranking/exam_leaderboard_screen.dart';
 import '../room/challenge_matchmaking_screen.dart';
 import 'game_mode_play_screen.dart';
 import 'quiz_review_screen.dart';
@@ -1017,6 +1018,51 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 ),
               ],
               const SizedBox(height: 12),
+              if ((widget.examId ?? widget.exam?.id ?? '').trim().isNotEmpty) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ExamLeaderboardScreen(
+                            examId: (widget.examId ?? widget.exam!.id).trim(),
+                            examTitle: widget.examTitle,
+                            subjectName:
+                                widget.subjectName ?? widget.exam?.tenMonHoc,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.leaderboard_rounded,
+                      color: Color(0xFFFFD54F),
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'Bảng xếp hạng bộ đề',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 50,

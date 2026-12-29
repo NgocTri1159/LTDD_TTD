@@ -1,12 +1,22 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 import '../../models/answer_model.dart';
 import '../../models/question_model.dart';
 import '../../models/subject_model.dart';
 import '../../services/admin_service.dart';
+import '../../services/backend_service.dart';
 import '../../services/question_media_service.dart';
+import '../../services/voice_message_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/chat/voice_message_bubble.dart';
 
 class AdminQuestionFormScreen extends StatefulWidget {
   const AdminQuestionFormScreen({super.key});
@@ -44,6 +54,13 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
   bool _uploadingAudio = false;
   bool _saving = false;
 
+  // Thu âm giọng nói trực tiếp cho câu hỏi
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  int _audioDurationSeconds = 1;
+  Timer? _recordTimer;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +69,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _audioRecorder.dispose();
     _contentController.dispose();
     _explanationController.dispose();
     _pointController.dispose();
@@ -143,6 +162,137 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     } finally {
       if (mounted) {
         setState(() => _uploadingAudio = false);
+      }
+    }
+  }
+
+  Future<void> _startRecording() async {
+    if (_isRecording || _uploadingAudio || _saving) return;
+    try {
+      final hasPermission = await _audioRecorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng cấp quyền micro để thu âm câu hỏi.'),
+          ),
+        );
+        return;
+      }
+
+      if (kIsWeb) {
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.opus),
+          path: '',
+        );
+      } else {
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/question_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc),
+          path: path,
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+      });
+
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_isRecording) return;
+        setState(() => _recordSeconds++);
+        if (_recordSeconds >= 180) {
+          _stopAndUploadRecording();
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không thể bắt đầu thu âm: $e')),
+      );
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    _recordTimer?.cancel();
+    try {
+      await _audioRecorder.cancel();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+    }
+  }
+
+  Future<void> _stopAndUploadRecording() async {
+    if (!_isRecording) return;
+    _recordTimer?.cancel();
+    final duration = _recordSeconds < 1 ? 1 : _recordSeconds;
+
+    setState(() {
+      _isRecording = false;
+      _uploadingAudio = true;
+    });
+
+    try {
+      final path = await _audioRecorder.stop();
+      if (path == null || path.isEmpty) {
+        throw Exception('Không thu được file ghi âm.');
+      }
+
+      final Uint8List bytes;
+      final String ext;
+      final String mimeType;
+      if (kIsWeb) {
+        final resp = await http.get(Uri.parse(path));
+        bytes = resp.bodyBytes;
+        ext = 'webm';
+        mimeType = 'audio/webm';
+      } else {
+        bytes = await XFile(path).readAsBytes();
+        ext = 'm4a';
+        mimeType = 'audio/mp4';
+      }
+
+      final file = await BackendService.uploadFile(
+        bytes: bytes,
+        filename: 'question_voice_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        mimeType: mimeType,
+      );
+      final url = _extractUploadedUrl(file);
+      if (url == null) {
+        throw Exception('Không nhận được URL âm thanh sau khi upload');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _audioUrl = url;
+        _audioDurationSeconds = duration;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thu âm & tải lên thành công')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lỗi thu âm: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingAudio = false;
+          _recordSeconds = 0;
+        });
       }
     }
   }
@@ -487,41 +637,123 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
           ),
         ],
         const Divider(height: 28),
-        OutlinedButton.icon(
-          onPressed: _uploadingAudio || _saving ? null : _pickAudio,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppTheme.primary,
-            side: const BorderSide(color: AppTheme.primary),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+        if (_isRecording)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEE2E2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFCA5A5)),
             ),
-          ),
-          icon: _uploadingAudio
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.audio_file_outlined),
-          label: Text(
-            _uploadingAudio ? 'Đang upload âm thanh...' : 'Chọn âm thanh',
-          ),
-        ),
-        if (_audioUrl != null) ...[
-          const SizedBox(height: 10),
+            child: Row(
+              children: [
+                const Icon(Icons.mic_rounded, color: AppTheme.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Đang thu âm... ${VoiceMessageService.formatDuration(_recordSeconds)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.error,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _cancelRecording,
+                  child: const Text('Hủy'),
+                ),
+                const SizedBox(width: 4),
+                ElevatedButton.icon(
+                  onPressed: _stopAndUploadRecording,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.success,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: const Icon(Icons.stop_rounded, size: 18),
+                  label: const Text('Lưu ghi âm'),
+                ),
+              ],
+            ),
+          )
+        else
           Row(
             children: [
-              const Icon(Icons.check_circle, color: AppTheme.success),
-              const SizedBox(width: 8),
-              const Expanded(child: Text('Đã upload âm thanh thành công')),
-              IconButton(
-                tooltip: 'Xóa âm thanh',
-                onPressed: _saving
-                    ? null
-                    : () => setState(() => _audioUrl = null),
-                icon: const Icon(Icons.delete_outline, color: AppTheme.error),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _uploadingAudio || _saving ? null : _pickAudio,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primary,
+                    side: const BorderSide(color: AppTheme.primary),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: _uploadingAudio
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.audio_file_outlined),
+                  label: Text(
+                    _uploadingAudio ? 'Đang tải...' : 'Chọn file',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed:
+                      _uploadingAudio || _saving ? null : _startRecording,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.mic_rounded),
+                  label: const Text('Thu âm'),
+                ),
               ),
             ],
+          ),
+        if (_audioUrl != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: VoiceMessageBubble(
+                    key: ValueKey(_audioUrl),
+                    url: _audioUrl!,
+                    durationSeconds: _audioDurationSeconds,
+                    isMe: false,
+                    primaryColor: AppTheme.primary,
+                    textColor: AppTheme.textPrimary,
+                    subColor: AppTheme.textSecondary,
+                    label: 'Nghe thử câu hỏi',
+                    expand: true,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Xóa âm thanh',
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() => _audioUrl = null),
+                  icon: const Icon(Icons.delete_outline, color: AppTheme.error),
+                ),
+              ],
+            ),
           ),
         ],
       ],

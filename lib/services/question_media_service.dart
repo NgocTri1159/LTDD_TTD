@@ -1,11 +1,13 @@
-﻿import 'package:file_picker/file_picker.dart';
+﻿import 'dart:core';
+import 'dart:core' as core;
+import 'package:file_picker/file_picker.dart';
 
 import 'backend_service.dart';
 
 class QuestionMediaService {
-  static const int maxFileSize = 20 * 1024 * 1024;
+  static const core.int maxFileSize = 20 * 1024 * 1024;
 
-  static const Map<String, String> _imageMimeTypes = {
+  static const core.Map<core.String, core.String> _imageMimeTypes = {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
     'png': 'image/png',
@@ -13,7 +15,7 @@ class QuestionMediaService {
     'gif': 'image/gif',
   };
 
-  static const Map<String, String> _audioMimeTypes = {
+  static const core.Map<core.String, core.String> _audioMimeTypes = {
     'mp3': 'audio/mpeg',
     'wav': 'audio/wav',
     'ogg': 'audio/ogg',
@@ -22,7 +24,8 @@ class QuestionMediaService {
     'webm': 'audio/webm',
   };
 
-  static Future<Map<String, dynamic>?> pickAndUploadImage() async {
+  static core.Future<core.Map<core.String, dynamic>?>
+  pickAndUploadImage() async {
     return _pickAndUpload(
       allowedExtensions: _imageMimeTypes.keys.toList(),
       mimeTypes: _imageMimeTypes,
@@ -30,7 +33,8 @@ class QuestionMediaService {
     );
   }
 
-  static Future<Map<String, dynamic>?> pickAndUploadAudio() async {
+  static core.Future<core.Map<core.String, dynamic>?>
+  pickAndUploadAudio() async {
     return _pickAndUpload(
       allowedExtensions: _audioMimeTypes.keys.toList(),
       mimeTypes: _audioMimeTypes,
@@ -38,10 +42,10 @@ class QuestionMediaService {
     );
   }
 
-  static Future<Map<String, dynamic>?> _pickAndUpload({
-    required List<String> allowedExtensions,
-    required Map<String, String> mimeTypes,
-    required String fileDescription,
+  static core.Future<core.Map<core.String, dynamic>?> _pickAndUpload({
+    required core.List<core.String> allowedExtensions,
+    required core.Map<core.String, core.String> mimeTypes,
+    required core.String fileDescription,
   }) async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -53,24 +57,29 @@ class QuestionMediaService {
     }
 
     final file = files.first;
-    final extension = file.extension?.toLowerCase();
+    final rawExt = file.extension?.trim();
+    final extension = (rawExt != null && rawExt.isNotEmpty)
+        ? rawExt.toLowerCase()
+        : (file.name.contains('.')
+              ? file.name.split('.').last.toLowerCase()
+              : null);
 
     if (extension == null || !mimeTypes.containsKey(extension)) {
-      throw Exception('Định dạng $fileDescription không được hỗ trợ');
+      throw core.Exception('Định dạng $fileDescription không được hỗ trợ');
     }
 
-    final fileSize = await file.length();
+    final core.int? fileSize = await file.length();
 
     if (fileSize == null) {
-      throw Exception('Không thể xác định dung lượng file');
+      throw core.Exception('Không thể xác định dung lượng file');
     }
 
-    if (fileSize == 0) {
-      throw Exception('File $fileDescription đang trống');
+    if (fileSize <= 0) {
+      throw core.Exception('File $fileDescription đang trống');
     }
 
     if (fileSize > maxFileSize) {
-      throw Exception(
+      throw core.Exception(
         'File $fileDescription vượt quá dung lượng tối đa 20 MB',
       );
     }
@@ -78,7 +87,7 @@ class QuestionMediaService {
     final bytes = await file.readAsBytes();
 
     if (bytes.isEmpty) {
-      throw Exception('Không thể đọc dữ liệu file đã chọn');
+      throw core.Exception('Không thể đọc dữ liệu file đã chọn');
     }
 
     return BackendService.uploadFile(

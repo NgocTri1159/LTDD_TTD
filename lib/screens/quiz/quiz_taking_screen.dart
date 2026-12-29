@@ -12,6 +12,7 @@ import '../../services/exam_service.dart';
 import '../../services/quiz_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
+import '../../widgets/chat/voice_message_bubble.dart';
 import 'quiz_result_screen.dart';
 
 class QuizTakingScreen extends StatefulWidget {
@@ -1110,6 +1111,40 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                           height: 1.45,
                                         ),
                                       ),
+                                      if (question.amThanhUrl != null &&
+                                          question.amThanhUrl!
+                                              .trim()
+                                              .isNotEmpty) ...[
+                                        const SizedBox(height: 14),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: selectedBg,
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            border:
+                                                Border.all(color: borderColor),
+                                          ),
+                                          child: VoiceMessageBubble(
+                                            key: ValueKey(
+                                              'q_audio_${question.id}',
+                                            ),
+                                            url: question.amThanhUrl!.trim(),
+                                            durationSeconds: 30,
+                                            isMe: false,
+                                            primaryColor: isDark
+                                                ? AppTheme.primaryLight
+                                                : primaryPurple,
+                                            textColor: textColor,
+                                            subColor: subColor,
+                                            label: 'Nghe âm thanh câu hỏi',
+                                            expand: true,
+                                          ),
+                                        ),
+                                      ],
                                       if (question.hinhAnhUrl != null &&
                                           question.hinhAnhUrl!
                                               .trim()
