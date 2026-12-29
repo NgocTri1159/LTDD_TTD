@@ -83,6 +83,7 @@ class _FriendsTabState extends State<FriendsTab>
     if (_myEmail.isEmpty) return;
     _chatInboxChannel = ChatService.subscribeInboxMessages(
       myEmail: _myEmail,
+      listenerId: 'friends_tab',
       onChanged: () {
         if (mounted) _loadUnreadCounts();
       },

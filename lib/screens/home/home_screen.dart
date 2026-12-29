@@ -180,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (email.isEmpty) return;
     _chatInboxChannel = ChatService.subscribeInboxMessages(
       myEmail: email,
+      listenerId: 'home_nav',
       onChanged: () {
         if (mounted) _loadUnreadChatCount();
       },

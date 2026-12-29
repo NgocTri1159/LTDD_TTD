@@ -120,26 +120,36 @@ class ChatService {
     }
   }
 
-  /// Lắng nghe mọi thay đổi tin nhắn gửi đến mình để cập nhật badge realtime
+  /// Lắng nghe mọi thay đổi tin nhắn gửi đến mình để cập nhật badge realtime.
+  /// Mỗi màn hình truyền `listenerId` riêng để không bị ghi đè kênh Realtime.
   static RealtimeChannel subscribeInboxMessages({
     required String myEmail,
     required void Function() onChanged,
+    String listenerId = 'default',
   }) {
     final me = myEmail.trim().toLowerCase();
     return _supabase
-        .channel('chat_inbox_${me.hashCode}')
+        .channel('chat_inbox_${listenerId}_${me.hashCode}')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: friendMessagesTable,
           callback: (payload) {
             final record = payload.newRecord;
+            if (record.isEmpty) {
+              onChanged();
+              return;
+            }
             final receiver = (record['nguoi_nhan_email'] ?? '')
                 .toString()
                 .trim()
                 .toLowerCase();
             final sender =
                 (record['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+            if (receiver.isEmpty && sender.isEmpty) {
+              onChanged();
+              return;
+            }
             if (receiver == me || sender == me) {
               onChanged();
             }

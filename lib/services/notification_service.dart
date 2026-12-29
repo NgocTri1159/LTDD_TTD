@@ -30,6 +30,20 @@ class NotificationService {
         'loai': type,
         'da_doc': false,
       });
+    } on PostgrestException catch (e) {
+      debugPrint('SEND NOTIFICATION ERROR (${e.code}): ${e.message}');
+      // Nếu cột loai có ràng buộc CHECK không nhận 'message', fallback sang 'friend'
+      if (type != 'system' && type != 'friend') {
+        try {
+          await _supabase.from('thong_bao').insert({
+            'nguoi_nhan_email': cleanEmail,
+            'tieu_de': title,
+            'noi_dung': content,
+            'loai': 'friend',
+            'da_doc': false,
+          });
+        } catch (_) {}
+      }
     } catch (e) {
       debugPrint('SEND NOTIFICATION ERROR: $e');
     }
