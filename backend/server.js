@@ -569,9 +569,14 @@ app.post('/api/auth/register-with-otp', async (req, res) => {
       console.error('REGISTER SUPABASE UPSERT ERROR:', upsertError);
       // Rollback Firebase user để không bị lệch dữ liệu
       await auth.deleteUser(createdUid).catch(() => {});
-      return res.status(500).json({
+
+      const isDuplicate = upsertError.code === '23505';
+      return res.status(isDuplicate ? 409 : 500).json({
         success: false,
-        message: 'Không thể lưu hồ sơ người dùng. Vui lòng thử lại sau.',
+        code: upsertError.code || undefined,
+        message: isDuplicate
+          ? 'Email này đã tồn tại hồ sơ trên Supabase (khác ID Firebase). Hãy xóa bản ghi cũ trong bảng nguoi_dung rồi thử lại.'
+          : `Không thể lưu hồ sơ người dùng (${upsertError.code || 'unknown'}): ${upsertError.message || 'Vui lòng thử lại sau.'}`,
       });
     }
 
