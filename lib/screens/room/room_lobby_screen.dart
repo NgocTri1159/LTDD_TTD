@@ -11,6 +11,7 @@ import '../../models/game_mode_model.dart';
 import '../../services/chat_service.dart';
 import '../../services/exam_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
+import '../live/live_meet_room_screen.dart';
 import '../quiz/game_mode_play_screen.dart';
 import '../quiz/quiz_taking_screen.dart';
 
@@ -530,6 +531,25 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
             ),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(
+                Icons.video_call_rounded,
+                color: Colors.white,
+                size: 24,
+              ),
+              tooltip: 'Gọi Live (Meet) trong phòng',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => LiveMeetRoomScreen(
+                      roomCode: _roomCode,
+                      roomTitle: 'Live Phòng #$_roomCode',
+                    ),
+                  ),
+                );
+              },
+            ),
             Stack(
               clipBehavior: Clip.none,
               children: [

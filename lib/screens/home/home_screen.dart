@@ -32,6 +32,7 @@ import '../../screens/friends/friends_tab.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common/app_logo.dart';
 import '../admin/admin_screen.dart';
+import '../live/live_meet_hub_screen.dart';
 import '../quiz/bookmarked_questions_screen.dart';
 import '../quiz/create_bank_screen.dart';
 import '../quiz/game_mode_play_screen.dart';
@@ -1092,6 +1093,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final savedCount = BookmarkService.instance.count;
     final items = <core.Map<String, dynamic>>[
+      {
+        'title': 'Phòng Live (Meet)',
+        'subtitle': 'Gọi video nhóm, bật mic & chia sẻ màn hình',
+        'icon': Icons.video_call_rounded,
+        'color': const Color(0xFFDC2626),
+        'bg': const Color(0xFFFEE2E2),
+        'onTap': () {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const LiveMeetHubScreen(),
+            ),
+          );
+        },
+      },
       {
         'title': savedCount > 0
             ? 'Câu hỏi đã lưu ($savedCount)'
