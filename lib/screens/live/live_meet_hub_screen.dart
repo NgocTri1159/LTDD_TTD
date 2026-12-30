@@ -7,6 +7,26 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/app_theme.dart';
 import 'live_meet_room_screen.dart';
 
+class _LiveMemberPing {
+  final String peerId;
+  final String roomCode;
+  final String roomTitle;
+  final bool isPrivate;
+  final String password;
+  final String name;
+  final DateTime lastSeen;
+
+  const _LiveMemberPing({
+    required this.peerId,
+    required this.roomCode,
+    required this.roomTitle,
+    required this.isPrivate,
+    required this.password,
+    required this.name,
+    required this.lastSeen,
+  });
+}
+
 class _ActiveLiveRoom {
   final String roomCode;
   final String roomTitle;
@@ -40,6 +60,8 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
   final TextEditingController _passwordController = TextEditingController();
 
   RealtimeChannel? _directoryChannel;
+  final Map<String, _LiveMemberPing> _memberPings = {};
+  Timer? _pruneTimer;
   List<_ActiveLiveRoom> _activeRooms = [];
 
   bool _initialMicOn = true;
@@ -50,10 +72,15 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
   void initState() {
     super.initState();
     _subscribeDirectory();
+    _pruneTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _rebuildActiveRooms(),
+    );
   }
 
   @override
   void dispose() {
+    _pruneTimer?.cancel();
     if (_directoryChannel != null) {
       _supabase.removeChannel(_directoryChannel!);
     }
@@ -64,57 +91,94 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
   }
 
   void _subscribeDirectory() {
-    _directoryChannel = _supabase
-        .channel(directoryChannelName)
-        .onPresenceSync((_) => _refreshRoomsFromPresence())
+    final channel = _supabase.channel(
+      directoryChannelName,
+      opts: const RealtimeChannelConfig(self: true),
+    );
+    _directoryChannel = channel;
+
+    channel
+        .onBroadcast(
+          event: 'room_ping',
+          callback: (raw) {
+            final map = Map<String, dynamic>.from(raw);
+            final data = (map['roomCode'] == null && map['payload'] is Map)
+                ? Map<String, dynamic>.from(map['payload'] as Map)
+                : map;
+            final peerId = (data['peerId'] ?? '').toString().trim();
+            final code = (data['roomCode'] ?? '').toString().trim();
+            if (peerId.isEmpty || code.isEmpty) return;
+
+            _memberPings[peerId] = _LiveMemberPing(
+              peerId: peerId,
+              roomCode: code,
+              roomTitle: (data['roomTitle'] ?? 'Phòng #$code').toString().trim(),
+              isPrivate: data['isPrivate'] == true,
+              password: (data['password'] ?? '').toString(),
+              name: (data['name'] ?? 'Người dùng').toString().trim(),
+              lastSeen: DateTime.now(),
+            );
+            _rebuildActiveRooms();
+          },
+        )
+        .onBroadcast(
+          event: 'room_leave',
+          callback: (raw) {
+            final map = Map<String, dynamic>.from(raw);
+            final data = (map['peerId'] == null && map['payload'] is Map)
+                ? Map<String, dynamic>.from(map['payload'] as Map)
+                : map;
+            final peerId = (data['peerId'] ?? '').toString().trim();
+            if (peerId.isEmpty) return;
+            if (_memberPings.remove(peerId) != null) {
+              _rebuildActiveRooms();
+            }
+          },
+        )
+        .onPresenceSync((_) => _rebuildActiveRooms())
         .subscribe((status, _) {
       if (status == RealtimeSubscribeStatus.subscribed) {
-        _refreshRoomsFromPresence();
+        _rebuildActiveRooms();
       }
     });
   }
 
-  void _refreshRoomsFromPresence() {
-    final channel = _directoryChannel;
-    if (channel == null || !mounted) return;
+  void _rebuildActiveRooms() {
+    if (!mounted) return;
+    final now = DateTime.now();
 
-    final states = channel.presenceState();
+    // Xóa thành viên không gửi heartbeat quá 8 giây (đã thoát hoặc đóng tab)
+    _memberPings.removeWhere(
+      (_, ping) => now.difference(ping.lastSeen).inSeconds > 8,
+    );
+
     final Map<String, _ActiveLiveRoom> grouped = {};
-
-    for (final state in states) {
-      for (final p in state.presences) {
-        final data = p.payload;
-        final code = (data['roomCode'] ?? '').toString().trim();
-        if (code.isEmpty) continue;
-
-        final name = (data['name'] ?? 'Người dùng').toString().trim();
-        final title = (data['roomTitle'] ?? 'Phòng #$code').toString().trim();
-        final isPrivate = data['isPrivate'] == true;
-        final password = (data['password'] ?? '').toString();
-
-        final existing = grouped[code];
-        if (existing == null) {
-          grouped[code] = _ActiveLiveRoom(
-            roomCode: code,
-            roomTitle: title.isNotEmpty ? title : 'Phòng #$code',
-            isPrivate: isPrivate,
-            password: password,
-            memberNames: [name],
-          );
-        } else {
-          final updatedNames = List<String>.from(existing.memberNames);
-          if (!updatedNames.contains(name)) {
-            updatedNames.add(name);
-          }
-          grouped[code] = _ActiveLiveRoom(
-            roomCode: code,
-            roomTitle: existing.roomTitle,
-            isPrivate: existing.isPrivate || isPrivate,
-            password:
-                existing.password.isNotEmpty ? existing.password : password,
-            memberNames: updatedNames,
-          );
+    for (final ping in _memberPings.values) {
+      final existing = grouped[ping.roomCode];
+      if (existing == null) {
+        grouped[ping.roomCode] = _ActiveLiveRoom(
+          roomCode: ping.roomCode,
+          roomTitle: ping.roomTitle.isNotEmpty
+              ? ping.roomTitle
+              : 'Phòng #${ping.roomCode}',
+          isPrivate: ping.isPrivate,
+          password: ping.password,
+          memberNames: [ping.name],
+        );
+      } else {
+        final updatedNames = List<String>.from(existing.memberNames);
+        if (!updatedNames.contains(ping.name)) {
+          updatedNames.add(ping.name);
         }
+        grouped[ping.roomCode] = _ActiveLiveRoom(
+          roomCode: ping.roomCode,
+          roomTitle: existing.roomTitle,
+          isPrivate: existing.isPrivate || ping.isPrivate,
+          password: existing.password.isNotEmpty
+              ? existing.password
+              : ping.password,
+          memberNames: updatedNames,
+        );
       }
     }
 
@@ -122,6 +186,15 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
       ..sort((a, b) => b.memberNames.length.compareTo(a.memberNames.length));
 
     setState(() => _activeRooms = list);
+  }
+
+  void _refreshRoomsFromPresence() {
+    _rebuildActiveRooms();
+    // Gửi yêu cầu để các phòng đang hoạt động phản hồi lại ngay lập tức
+    _directoryChannel?.sendBroadcastMessage(
+      event: 'room_discover',
+      payload: {'ts': DateTime.now().millisecondsSinceEpoch},
+    );
   }
 
   void _createNewLiveRoom() {
@@ -266,14 +339,14 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
     return result == true;
   }
 
-  void _enterRoom({
+  Future<void> _enterRoom({
     required String roomCode,
     required String roomTitle,
     required bool isPrivate,
     required String password,
     required bool isHost,
-  }) {
-    Navigator.push(
+  }) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LiveMeetRoomScreen(
@@ -287,6 +360,12 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
         ),
       ),
     );
+    if (mounted) {
+      _refreshRoomsFromPresence();
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _refreshRoomsFromPresence();
+      });
+    }
   }
 
   @override

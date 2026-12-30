@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
+import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -417,6 +418,9 @@ class QuizService {
             core.List<core.Map<String, dynamic>>.from(
               q['options'] as core.List,
             );
+        if (options.length > 2) {
+          options.shuffle(Random());
+        }
 
         final answersPayload = core.List.generate(options.length, (optIdx) {
           final opt = options[optIdx];

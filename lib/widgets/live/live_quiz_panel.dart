@@ -1,40 +1,72 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/exam_model.dart';
+import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
 import '../../services/exam_service.dart';
 import '../chat/voice_message_bubble.dart';
 
-/// Dữ liệu tiến độ chơi Quiz của một thành viên trong phòng Live.
+/// Kết quả chọn bộ đề + chế độ chơi từ chủ phòng Live.
+class LiveQuizSelection {
+  final ExamModel exam;
+  final GameModeConfig mode;
+
+  const LiveQuizSelection({
+    required this.exam,
+    required this.mode,
+  });
+}
+
+/// Dữ liệu điểm và tiến độ chơi Quiz của một thành viên trong phòng Live.
 class LiveQuizScoreEntry {
   final String peerId;
   final String name;
+  final int score;
   final int correct;
   final int answered;
   final int total;
+  final int lives;
+  final bool eliminated;
   final bool finished;
 
   const LiveQuizScoreEntry({
     required this.peerId,
     required this.name,
+    this.score = 0,
     required this.correct,
     required this.answered,
     required this.total,
+    this.lives = 3,
+    this.eliminated = false,
     this.finished = false,
   });
 }
 
-/// Bottom sheet chọn bộ đề để cả phòng Live cùng chơi Quiz.
+/// Danh sách các chế độ chơi hỗ trợ trực tiếp trong phòng Live.
+const List<GameModeType> kLiveSupportedModes = [
+  GameModeType.luyenTap,
+  GameModeType.chopNhoang,
+  GameModeType.sinhTon,
+  GameModeType.dauTruong1vs1,
+  GameModeType.thiThu,
+];
+
+/// Bottom sheet để chủ phòng Live chọn **Chế độ chơi** và **Bộ đề**.
 class LiveQuizPickerSheet extends StatefulWidget {
-  final void Function(ExamModel exam) onSelectExam;
+  final GameModeType initialMode;
+  final void Function(LiveQuizSelection selection) onSelect;
 
   const LiveQuizPickerSheet({
     super.key,
-    required this.onSelectExam,
+    this.initialMode = GameModeType.chopNhoang,
+    required this.onSelect,
   });
 
-  static Future<ExamModel?> show(BuildContext context) {
-    return showModalBottomSheet<ExamModel>(
+  static Future<LiveQuizSelection?> show(
+    BuildContext context, {
+    GameModeType initialMode = GameModeType.chopNhoang,
+  }) {
+    return showModalBottomSheet<LiveQuizSelection>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF1A1B1F),
@@ -42,7 +74,8 @@ class LiveQuizPickerSheet extends StatefulWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => LiveQuizPickerSheet(
-        onSelectExam: (exam) => Navigator.pop(ctx, exam),
+        initialMode: initialMode,
+        onSelect: (selection) => Navigator.pop(ctx, selection),
       ),
     );
   }
@@ -53,6 +86,7 @@ class LiveQuizPickerSheet extends StatefulWidget {
 
 class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
+  late GameModeType _selectedModeType;
   List<ExamModel> _exams = [];
   bool _loading = true;
   String? _error;
@@ -60,6 +94,9 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
   @override
   void initState() {
     super.initState();
+    _selectedModeType = kLiveSupportedModes.contains(widget.initialMode)
+        ? widget.initialMode
+        : GameModeType.chopNhoang;
     _loadExams();
   }
 
@@ -103,23 +140,27 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final items = _filtered;
+    final selectedMode = GameModeConfig.fromType(_selectedModeType);
 
     return SafeArea(
       child: DraggableScrollableSheet(
         expand: false,
-        initialChildSize: 0.72,
-        minChildSize: 0.45,
-        maxChildSize: 0.92,
+        initialChildSize: 0.78,
+        minChildSize: 0.5,
+        maxChildSize: 0.94,
         builder: (_, scrollCtrl) {
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               Padding(
@@ -133,7 +174,7 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
-                        Icons.quiz_rounded,
+                        Icons.sports_esports_rounded,
                         color: Color(0xFF818CF8),
                         size: 20,
                       ),
@@ -144,7 +185,7 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Chơi Quiz trong phòng Live',
+                            'Chơi Quiz cùng phòng Live',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -152,7 +193,7 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                             ),
                           ),
                           Text(
-                            'Chọn bộ đề — mọi người trong phòng sẽ chơi cùng lúc',
+                            '1. Chọn chế độ chơi  •  2. Chọn bộ đề để bắt đầu',
                             style: TextStyle(
                               color: Colors.white60,
                               fontSize: 12,
@@ -163,11 +204,157 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white60),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white60,
+                      ),
                     ),
                   ],
                 ),
               ),
+
+              // Bộ chọn chế độ chơi cho chủ phòng
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 2, 16, 8),
+                child: Text(
+                  'Chế độ chơi',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 76,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: kLiveSupportedModes.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final mode = GameModeConfig.fromType(kLiveSupportedModes[idx]);
+                    final isSelected = mode.type == _selectedModeType;
+                    final timeText = mode.hasTimeLimit &&
+                            mode.defaultSecondsPerQuestion > 0
+                        ? '${mode.defaultSecondsPerQuestion}s/câu'
+                        : 'Tự do';
+
+                    return InkWell(
+                      onTap: () =>
+                          setState(() => _selectedModeType = mode.type),
+                      borderRadius: BorderRadius.circular(14),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: 128,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? mode.color.withValues(alpha: 0.22)
+                              : const Color(0xFF24262D),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSelected
+                                ? mode.color
+                                : Colors.white.withValues(alpha: 0.08),
+                            width: isSelected ? 1.6 : 1,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  mode.icon,
+                                  color: isSelected
+                                      ? mode.color
+                                      : Colors.white70,
+                                  size: 18,
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.25),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    timeText,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : Colors.white60,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              mode.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.white70,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selectedMode.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: selectedMode.color.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        selectedMode.icon,
+                        color: selectedMode.color,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          selectedMode.subtitle,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: TextField(
@@ -195,10 +382,13 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                   ),
                 ),
               ),
+
               Expanded(
                 child: _loading
                     ? const Center(
-                        child: CircularProgressIndicator(color: Color(0xFF818CF8)),
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF818CF8),
+                        ),
                       )
                     : _error != null
                         ? Center(
@@ -210,7 +400,9 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                                   Text(
                                     _error!,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.redAccent),
+                                    style: const TextStyle(
+                                      color: Colors.redAccent,
+                                    ),
                                   ),
                                   const SizedBox(height: 12),
                                   ElevatedButton(
@@ -230,14 +422,24 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                               )
                             : ListView.separated(
                                 controller: scrollCtrl,
-                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  20,
+                                ),
                                 itemCount: items.length,
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 10),
                                 itemBuilder: (_, idx) {
                                   final exam = items[idx];
                                   return InkWell(
-                                    onTap: () => widget.onSelectExam(exam),
+                                    onTap: () => widget.onSelect(
+                                      LiveQuizSelection(
+                                        exam: exam,
+                                        mode: selectedMode,
+                                      ),
+                                    ),
                                     borderRadius: BorderRadius.circular(14),
                                     child: Container(
                                       padding: const EdgeInsets.all(14),
@@ -255,14 +457,14 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                                             width: 44,
                                             height: 44,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF565CEB)
+                                              color: selectedMode.color
                                                   .withValues(alpha: 0.18),
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                             ),
-                                            child: const Icon(
-                                              Icons.menu_book_rounded,
-                                              color: Color(0xFF818CF8),
+                                            child: Icon(
+                                              selectedMode.icon,
+                                              color: selectedMode.color,
                                               size: 22,
                                             ),
                                           ),
@@ -275,7 +477,8 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                                                 Text(
                                                   exam.tieuDe,
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     color: Colors.white,
                                                     fontSize: 14.5,
@@ -286,7 +489,8 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                                                 Text(
                                                   '${exam.tenMonHoc ?? 'Chung'} • ${exam.soLuongCauHoi ?? 0} câu • ${exam.mucDoDisplay}',
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     color: Colors.white60,
                                                     fontSize: 12,
@@ -298,20 +502,20 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                                           const SizedBox(width: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 6,
+                                              horizontal: 11,
+                                              vertical: 7,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF565CEB),
+                                              color: selectedMode.color,
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                             ),
                                             child: const Text(
-                                              'Chơi',
+                                              'Bắt đầu',
                                               style: TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 12,
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight: FontWeight.w800,
                                               ),
                                             ),
                                           ),
@@ -333,12 +537,18 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
 /// Khung chơi Quiz đồng bộ ngay bên trong phòng Live Meet.
 class LiveQuizPanel extends StatelessWidget {
   final String examTitle;
+  final GameModeConfig mode;
   final bool isLoading;
   final List<QuestionModel> questions;
   final int currentIndex;
   final String? selectedAnswerId;
+  final int? remainingSeconds;
+  final bool isTimedOut;
+  final int myScore;
   final int myCorrect;
   final int myAnswered;
+  final int myLives;
+  final bool isEliminated;
   final bool isFinished;
   final List<LiveQuizScoreEntry> leaderboard;
   final String myPeerId;
@@ -352,12 +562,18 @@ class LiveQuizPanel extends StatelessWidget {
   const LiveQuizPanel({
     super.key,
     required this.examTitle,
+    required this.mode,
     required this.isLoading,
     required this.questions,
     required this.currentIndex,
     required this.selectedAnswerId,
+    this.remainingSeconds,
+    this.isTimedOut = false,
+    this.myScore = 0,
     required this.myCorrect,
     required this.myAnswered,
+    this.myLives = 3,
+    this.isEliminated = false,
     required this.isFinished,
     required this.leaderboard,
     required this.myPeerId,
@@ -369,32 +585,68 @@ class LiveQuizPanel extends StatelessWidget {
     required this.onReplay,
   });
 
+  List<LiveQuizScoreEntry> get _sortedLeaderboard {
+    final sorted = [...leaderboard]
+      ..sort((a, b) {
+        final scoreCmp = b.score.compareTo(a.score);
+        if (scoreCmp != 0) return scoreCmp;
+        final correctCmp = b.correct.compareTo(a.correct);
+        if (correctCmp != 0) return correctCmp;
+        return b.answered.compareTo(a.answered);
+      });
+    return sorted;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final showTimer =
+        mode.hasTimeLimit && remainingSeconds != null && !isFinished;
+    final isUrgent = showTimer && remainingSeconds! <= 4;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       decoration: BoxDecoration(
         color: const Color(0xFF1C1D22),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFF565CEB).withValues(alpha: 0.4),
+          color: mode.color.withValues(alpha: 0.45),
         ),
       ),
       child: Column(
         children: [
           // Header
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
             decoration: const BoxDecoration(
               color: Color(0xFF232530),
               borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.quiz_rounded,
-                  color: Color(0xFF818CF8),
-                  size: 18,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mode.color.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(mode.icon, color: mode.color, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        mode.title,
+                        style: TextStyle(
+                          color: mode.color,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -404,11 +656,49 @@ class LiveQuizPanel extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+                if (showTimer) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isUrgent
+                          ? const Color(0xFFDC2626).withValues(alpha: 0.28)
+                          : Colors.white.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_rounded,
+                          size: 13,
+                          color: isUrgent
+                              ? const Color(0xFFFCA5A5)
+                              : Colors.white70,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${remainingSeconds}s',
+                          style: TextStyle(
+                            color: isUrgent
+                                ? const Color(0xFFFCA5A5)
+                                : Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -419,7 +709,7 @@ class LiveQuizPanel extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '$myCorrect/${questions.isEmpty ? 0 : questions.length}',
+                    '$myScoređ',
                     style: const TextStyle(
                       color: Color(0xFF4ADE80),
                       fontSize: 12,
@@ -427,7 +717,7 @@ class LiveQuizPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
                 IconButton(
                   tooltip: 'Ẩn khung Quiz',
                   onPressed: onClose,
@@ -442,11 +732,61 @@ class LiveQuizPanel extends StatelessWidget {
             ),
           ),
 
+          // Dải điểm trực tiếp của cả phòng khi đang chơi
+          if (!isLoading && !isFinished && leaderboard.isNotEmpty)
+            Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.2),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
+                ),
+              ),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _sortedLeaderboard.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final entry = _sortedLeaderboard[idx];
+                  final isMe = entry.peerId == myPeerId;
+                  return Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isMe
+                            ? mode.color.withValues(alpha: 0.24)
+                            : Colors.white.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '#${idx + 1} ${isMe ? 'Bạn' : entry.name}: ${entry.score}đ'
+                        '${entry.eliminated ? ' (loại)' : ''}',
+                        style: TextStyle(
+                          color: entry.eliminated
+                              ? Colors.redAccent
+                              : (isMe ? Colors.white : Colors.white70),
+                          fontSize: 11,
+                          fontWeight:
+                              isMe ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
           // Content
           Expanded(
             child: isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF818CF8)),
+                ? Center(
+                    child: CircularProgressIndicator(color: mode.color),
                   )
                 : questions.isEmpty
                     ? Center(
@@ -477,7 +817,7 @@ class LiveQuizPanel extends StatelessWidget {
   Widget _buildQuestion() {
     final question = questions[currentIndex.clamp(0, questions.length - 1)];
     final answers = question.danhSachDapAn;
-    final hasAnswered = selectedAnswerId != null;
+    final locked = selectedAnswerId != null || isTimedOut;
     final letters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
     return SingleChildScrollView(
@@ -489,12 +829,30 @@ class LiveQuizPanel extends StatelessWidget {
             children: [
               Text(
                 'Câu ${currentIndex + 1}/${questions.length}',
-                style: const TextStyle(
-                  color: Color(0xFF818CF8),
+                style: TextStyle(
+                  color: mode.color,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (mode.type == GameModeType.sinhTon) ...[
+                const SizedBox(width: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(
+                    3,
+                    (i) => Icon(
+                      i < myLives
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      size: 16,
+                      color: i < myLives
+                          ? const Color(0xFFEC4899)
+                          : Colors.white30,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
@@ -503,13 +861,46 @@ class LiveQuizPanel extends StatelessWidget {
                     value: (currentIndex + 1) / questions.length,
                     minHeight: 5,
                     backgroundColor: Colors.white12,
-                    color: const Color(0xFF565CEB),
+                    color: mode.color,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
+
+          if (isTimedOut && selectedAnswerId == null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDC2626).withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.6),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.timer_off_rounded,
+                    color: Color(0xFFFCA5A5),
+                    size: 16,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Hết giờ! Đáp án đúng đã được đánh dấu bên dưới.',
+                      style: TextStyle(
+                        color: Color(0xFFFECACA),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           Text(
             question.noiDung,
@@ -542,7 +933,7 @@ class LiveQuizPanel extends StatelessWidget {
               url: question.amThanhUrl!.trim(),
               durationSeconds: 0,
               isMe: true,
-              primaryColor: const Color(0xFF565CEB),
+              primaryColor: mode.color,
               textColor: Colors.white,
               subColor: Colors.white70,
               label: 'Nghe câu hỏi',
@@ -563,7 +954,7 @@ class LiveQuizPanel extends StatelessWidget {
             IconData? statusIcon;
             Color statusColor = Colors.white;
 
-            if (hasAnswered) {
+            if (locked) {
               if (opt.laDung) {
                 bg = const Color(0xFF14532D).withValues(alpha: 0.65);
                 border = const Color(0xFF22C55E);
@@ -582,7 +973,7 @@ class LiveQuizPanel extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: InkWell(
-                onTap: hasAnswered
+                onTap: locked
                     ? null
                     : () => onSelectAnswer(opt.id, opt.laDung),
                 borderRadius: BorderRadius.circular(12),
@@ -595,7 +986,10 @@ class LiveQuizPanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: bg,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border, width: isSelected ? 1.6 : 1),
+                    border: Border.all(
+                      color: border,
+                      width: isSelected ? 1.6 : 1,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -636,12 +1030,12 @@ class LiveQuizPanel extends StatelessWidget {
             );
           }),
 
-          if (hasAnswered) ...[
+          if (locked) ...[
             const SizedBox(height: 8),
             ElevatedButton.icon(
               onPressed: onNextQuestion,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF565CEB),
+                backgroundColor: mode.color,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -649,15 +1043,17 @@ class LiveQuizPanel extends StatelessWidget {
                 ),
               ),
               icon: Icon(
-                currentIndex + 1 < questions.length
-                    ? Icons.arrow_forward_rounded
-                    : Icons.emoji_events_rounded,
+                isEliminated || currentIndex + 1 >= questions.length
+                    ? Icons.emoji_events_rounded
+                    : Icons.arrow_forward_rounded,
                 size: 18,
               ),
               label: Text(
-                currentIndex + 1 < questions.length
-                    ? 'Câu tiếp theo'
-                    : 'Xem bảng điểm phòng Live',
+                isEliminated
+                    ? 'Hết mạng — Xem bảng điểm'
+                    : (currentIndex + 1 < questions.length
+                        ? 'Câu tiếp theo'
+                        : 'Xem bảng điểm phòng Live'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -668,35 +1064,53 @@ class LiveQuizPanel extends StatelessWidget {
   }
 
   Widget _buildLeaderboard() {
-    final sorted = [...leaderboard]
-      ..sort((a, b) {
-        final cmp = b.correct.compareTo(a.correct);
-        if (cmp != 0) return cmp;
-        return b.answered.compareTo(a.answered);
-      });
+    final sorted = _sortedLeaderboard;
 
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.emoji_events_rounded, color: Color(0xFFFBBF24), size: 22),
-              SizedBox(width: 8),
-              Text(
-                'Bảng điểm phòng Live',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+              const Icon(
+                Icons.emoji_events_rounded,
+                color: Color(0xFFFBBF24),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Bảng điểm phòng Live',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: mode.color.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  mode.title,
+                  style: TextStyle(
+                    color: mode.color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Bạn đúng $myCorrect/${questions.length} câu',
+            isEliminated
+                ? 'Bạn đã hết mạng • $myScore điểm ($myCorrect/${questions.length} câu đúng)'
+                : 'Bạn đạt $myScore điểm • đúng $myCorrect/${questions.length} câu',
             style: const TextStyle(color: Colors.white60, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
@@ -714,19 +1128,19 @@ class LiveQuizPanel extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: isMe
-                        ? const Color(0xFF565CEB).withValues(alpha: 0.22)
+                        ? mode.color.withValues(alpha: 0.22)
                         : const Color(0xFF262830),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isMe
-                          ? const Color(0xFF818CF8)
+                          ? mode.color
                           : Colors.white.withValues(alpha: 0.06),
                     ),
                   ),
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 26,
+                        width: 28,
                         child: Text(
                           '#${idx + 1}',
                           style: TextStyle(
@@ -739,25 +1153,41 @@ class LiveQuizPanel extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        child: Text(
-                          isMe ? '${entry.name} (Bạn)' : entry.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isMe ? '${entry.name} (Bạn)' : entry.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              entry.eliminated
+                                  ? 'Bị loại • ${entry.correct}/${entry.total} đúng'
+                                  : (entry.finished
+                                      ? 'Hoàn thành • ${entry.correct}/${entry.total} đúng'
+                                      : 'Đang chơi (${entry.answered}/${entry.total}) • ${entry.correct} đúng'),
+                              style: TextStyle(
+                                color: entry.eliminated
+                                    ? Colors.redAccent
+                                    : Colors.white54,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Text(
-                        entry.finished
-                            ? 'Xong • ${entry.correct}/${entry.total}'
-                            : '${entry.correct}/${entry.total} (${entry.answered}/${entry.total})',
+                        '${entry.score}đ',
                         style: const TextStyle(
                           color: Color(0xFF4ADE80),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
@@ -780,7 +1210,7 @@ class LiveQuizPanel extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Chơi lại'),
+                    child: const Text('Chơi lại cả phòng'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -788,13 +1218,13 @@ class LiveQuizPanel extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: onPickAnotherExam,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF565CEB),
+                      backgroundColor: mode.color,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Chọn đề khác'),
+                    child: const Text('Đổi đề / chế độ'),
                   ),
                 ),
               ],
@@ -803,7 +1233,7 @@ class LiveQuizPanel extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: Text(
-                'Đang chờ chủ phòng chọn bộ đề tiếp theo...',
+                'Đang chờ chủ phòng chọn bộ đề hoặc chế độ tiếp theo...',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white54, fontSize: 12.5),
               ),

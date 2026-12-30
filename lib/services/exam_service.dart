@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/exam_model.dart';
 import '../models/question_model.dart';
@@ -150,7 +152,11 @@ class ExamService {
   }
 
   /// Lấy danh sách câu hỏi và các đáp án của đề thi phục vụ làm bài
-  static Future<List<QuestionModel>> getExamQuestions(String examId) async {
+  /// (mặc định đảo ngẫu nhiên thứ tự đáp án để tránh đáp án đúng luôn ở vị trí A)
+  static Future<List<QuestionModel>> getExamQuestions(
+    String examId, {
+    bool shuffleAnswers = true,
+  }) async {
     try {
       final response = await _supabase
           .from('cau_hoi')
@@ -158,9 +164,35 @@ class ExamService {
           .eq('de_thi_id', examId)
           .order('thu_tu', ascending: true);
 
-      return (response as List)
-          .map((item) => QuestionModel.fromJson(Map<String, dynamic>.from(item as Map)))
-          .toList();
+      final random = Random();
+      return (response as List).map((item) {
+        final q = QuestionModel.fromJson(
+          Map<String, dynamic>.from(item as Map),
+        );
+        if (!shuffleAnswers || q.danhSachDapAn.length <= 2) {
+          return q;
+        }
+        final shuffled = List.of(q.danhSachDapAn)..shuffle(random);
+        return QuestionModel(
+          id: q.id,
+          deThiId: q.deThiId,
+          monHocId: q.monHocId,
+          loaiCauHoiId: q.loaiCauHoiId,
+          noiDung: q.noiDung,
+          giaiThich: q.giaiThich,
+          hinhAnhUrl: q.hinhAnhUrl,
+          amThanhUrl: q.amThanhUrl,
+          diem: q.diem,
+          thoiGianGiay: q.thoiGianGiay,
+          thuTu: q.thuTu,
+          mucDo: q.mucDo,
+          daLuuTru: q.daLuuTru,
+          duLieuBoSung: q.duLieuBoSung,
+          ngayTao: q.ngayTao,
+          danhSachDapAn: shuffled,
+          loaiCauHoi: q.loaiCauHoi,
+        );
+      }).toList();
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải câu hỏi bài thi: ${e.message}');
     } catch (e) {
