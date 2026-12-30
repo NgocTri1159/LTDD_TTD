@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
-
+import '../../services/backend_service.dart';
 import '../../services/live_directory_service.dart';
 import '../../theme/app_theme.dart';
 import 'live_meet_room_screen.dart';
@@ -12,7 +12,6 @@ class _LiveMemberPing {
   final String roomCode;
   final String roomTitle;
   final bool isPrivate;
-  final String password;
   final String name;
   final DateTime lastSeen;
 
@@ -21,7 +20,6 @@ class _LiveMemberPing {
     required this.roomCode,
     required this.roomTitle,
     required this.isPrivate,
-    required this.password,
     required this.name,
     required this.lastSeen,
   });
@@ -31,14 +29,12 @@ class _ActiveLiveRoom {
   final String roomCode;
   final String roomTitle;
   final bool isPrivate;
-  final String password;
   final List<String> memberNames;
 
   const _ActiveLiveRoom({
     required this.roomCode,
     required this.roomTitle,
     required this.isPrivate,
-    required this.password,
     required this.memberNames,
   });
 }
@@ -66,6 +62,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
   bool _initialMicOn = true;
   bool _initialCamOn = true;
   bool _createPrivate = false;
+  bool _busy = false; // đang gọi backend, tránh bấm hai lần
 
   @override
   void initState() {
@@ -102,7 +99,6 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
           roomCode: code,
           roomTitle: (data['roomTitle'] ?? 'Phòng #$code').toString().trim(),
           isPrivate: data['isPrivate'] == true,
-          password: (data['password'] ?? '').toString(),
           name: (data['name'] ?? 'Người dùng').toString().trim(),
           lastSeen: DateTime.now(),
         );
@@ -138,7 +134,6 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
               ? ping.roomTitle
               : 'Phòng #${ping.roomCode}',
           isPrivate: ping.isPrivate,
-          password: ping.password,
           memberNames: [ping.name],
         );
       } else {
@@ -150,9 +145,6 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
           roomCode: ping.roomCode,
           roomTitle: existing.roomTitle,
           isPrivate: existing.isPrivate || ping.isPrivate,
-          password: existing.password.isNotEmpty
-              ? existing.password
-              : ping.password,
           memberNames: updatedNames,
         );
       }
@@ -170,153 +162,163 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
     _directory.discover();
   }
 
-  void _createNewLiveRoom() {
-    if (_createPrivate && _passwordController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập mật khẩu cho phòng Live riêng tư.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  Future<void> _createNewLiveRoom() async {
+    if (_busy) return;
+    final password = _passwordController.text.trim();
+    if (_createPrivate && password.isEmpty) {
+      _showMessage('Vui lòng nhập mật khẩu cho phòng Live riêng tư.');
       return;
     }
 
     final code = (100000 + Random().nextInt(900000)).toString();
     final customTitle = _titleController.text.trim();
-    _enterRoom(
+    final isPrivate = _createPrivate;
+
+    if (isPrivate) {
+      _busy = true;
+      final ok = await _sendPassword('/api/live/rooms/$code', password);
+      _busy = false;
+      if (!ok || !mounted) return;
+    }
+
+    await _enterRoom(
       roomCode: code,
       roomTitle: customTitle.isNotEmpty ? customTitle : 'Phòng #$code',
-      isPrivate: _createPrivate,
-      password: _createPrivate ? _passwordController.text.trim() : '',
+      isPrivate: isPrivate,
       isHost: true,
     );
   }
 
   Future<void> _joinActiveRoom(_ActiveLiveRoom room) async {
-    if (room.isPrivate && room.password.isNotEmpty) {
-      final ok = await _promptPassword(room.roomTitle, room.password);
+    if (_busy) return;
+    if (room.isPrivate) {
+      final password = await _promptPassword(room.roomTitle);
+      if (password == null || password.isEmpty || !mounted) return;
+      _busy = true;
+      final ok = await _sendPassword(
+        '/api/live/rooms/${room.roomCode}/verify',
+        password,
+      );
+      _busy = false;
       if (!ok || !mounted) return;
     }
-    _enterRoom(
+    await _enterRoom(
       roomCode: room.roomCode,
       roomTitle: room.roomTitle,
       isPrivate: room.isPrivate,
-      password: room.password,
       isHost: false,
+    );
+  }
+
+  Future<bool> _sendPassword(String path, String password) async {
+    try {
+      final response = await BackendService.post(
+        path,
+        body: jsonEncode({'password': password}),
+      );
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['success'] == true) return true;
+      _showMessage((data['message'] ?? 'Yêu cầu thất bại.').toString());
+    } catch (e) {
+      debugPrint('LIVE PASSWORD ERROR: $e');
+      _showMessage('Không kiểm tra được mật khẩu. Vui lòng thử lại.');
+    }
+    return false;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
   Future<void> _joinByCode() async {
     final code = _codeController.text.trim().replaceAll('#', '');
     if (code.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập mã phòng Live hợp lệ (ít nhất 4 ký tự).'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showMessage('Vui lòng nhập mã phòng Live hợp lệ (ít nhất 4 ký tự).');
       return;
     }
 
-    final match = _activeRooms.where((r) => r.roomCode == code).toList();
-    if (match.isNotEmpty) {
-      await _joinActiveRoom(match.first);
-      return;
+    var match = _activeRooms.where((r) => r.roomCode == code).toList();
+    if (match.isEmpty) {
+      // Hỏi lại các phòng đang mở rồi chờ phản hồi
+      _directory.discover();
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (!mounted) return;
+      match = _activeRooms.where((r) => r.roomCode == code).toList();
     }
 
-    _enterRoom(
-      roomCode: code,
-      roomTitle: 'Phòng #$code',
-      isPrivate: false,
-      password: '',
-      isHost: false,
-    );
+    if (match.isEmpty) {
+      _showMessage('Không tìm thấy phòng Live đang mở với mã này.');
+      return;
+    }
+    await _joinActiveRoom(match.first);
   }
 
-  Future<bool> _promptPassword(String roomTitle, String expected) async {
+  Future<String?> _promptPassword(String roomTitle) async {
     final ctrl = TextEditingController();
-    String? error;
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(
-            children: [
-              const Icon(Icons.lock_rounded, color: primaryPurple, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Phòng riêng tư',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.lock_rounded, color: primaryPurple, size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Phòng riêng tư',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Nhập mật khẩu để vào "$roomTitle":',
-                style: const TextStyle(fontSize: 13.5),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: 'Mật khẩu phòng',
-                  errorText: error,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onSubmitted: (_) {
-                  if (ctrl.text.trim() == expected) {
-                    Navigator.pop(ctx, true);
-                  } else {
-                    setDialogState(() => error = 'Mật khẩu không chính xác.');
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (ctrl.text.trim() == expected) {
-                  Navigator.pop(ctx, true);
-                } else {
-                  setDialogState(() => error = 'Mật khẩu không chính xác.');
-                }
-              },
-              child: const Text('Vào phòng'),
             ),
           ],
         ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Nhập mật khẩu để vào "$roomTitle":',
+              style: const TextStyle(fontSize: 13.5),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Mật khẩu phòng',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onSubmitted: (_) => Navigator.pop(ctx, ctrl.text.trim()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Vào phòng'),
+          ),
+        ],
       ),
     );
 
     ctrl.dispose();
-    return result == true;
+    return result;
   }
 
   Future<void> _enterRoom({
     required String roomCode,
     required String roomTitle,
     required bool isPrivate,
-    required String password,
     required bool isHost,
   }) async {
     await Navigator.push(
@@ -326,7 +328,6 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
           roomCode: roomCode,
           roomTitle: roomTitle,
           isPrivate: isPrivate,
-          roomPassword: password,
           initialMicOn: _initialMicOn,
           initialCamOn: _initialCamOn,
           isHost: isHost,

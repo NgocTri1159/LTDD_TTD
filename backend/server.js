@@ -136,6 +136,10 @@ app.use('/api/questions', questionRoutes);
 const quizRoutes = require('./routes/quiz.routes');
 app.use('/api/quiz', quizRoutes);
 
+// Mật khẩu phòng Live
+const liveRoutes = require('./routes/live.routes');
+app.use('/api/live', liveRoutes);
+
 // ==========================================
 // 5. KIỂM TRA BACKEND
 // ==========================================

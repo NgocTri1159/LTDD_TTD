@@ -263,7 +263,6 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       'roomCode': widget.roomCode.trim(),
       'roomTitle': widget.roomTitle ?? 'Phòng #${widget.roomCode}',
       'isPrivate': widget.isPrivate,
-      'password': widget.roomPassword,
       'name': _myName,
     });
   }
