@@ -7,7 +7,10 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../models/question_model.dart';
+import '../../services/exam_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
+import '../../widgets/live/live_quiz_panel.dart';
 
 class _RemoteParticipant {
   final String peerId;
@@ -54,6 +57,7 @@ class LiveMeetRoomScreen extends StatefulWidget {
   final String roomPassword;
   final bool initialMicOn;
   final bool initialCamOn;
+  final bool isHost;
 
   const LiveMeetRoomScreen({
     super.key,
@@ -63,6 +67,7 @@ class LiveMeetRoomScreen extends StatefulWidget {
     this.roomPassword = '',
     this.initialMicOn = true,
     this.initialCamOn = true,
+    this.isHost = false,
   });
 
   @override
@@ -94,6 +99,19 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
 
   late final String _myPeerId;
   late final String _myName;
+
+  // Trạng thái chơi Quiz đồng bộ ngay trong phòng Live
+  bool _quizVisible = false;
+  bool _quizLoading = false;
+  String? _quizExamId;
+  String _quizExamTitle = '';
+  List<QuestionModel> _quizQuestions = [];
+  int _quizCurrentIndex = 0;
+  String? _quizSelectedAnswerId;
+  int _quizMyCorrect = 0;
+  int _quizMyAnswered = 0;
+  bool _quizFinished = false;
+  final Map<String, LiveQuizScoreEntry> _quizScores = {};
 
   @override
   void initState() {
@@ -504,7 +522,173 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
           if (mounted) setState(() {});
         }
         break;
+
+      case 'quiz_start':
+        if (msg['fromHost'] != true) return;
+        final examId = (msg['examId'] ?? '').toString();
+        final examTitle = (msg['examTitle'] ?? 'Quiz phòng Live').toString();
+        if (examId.isNotEmpty) {
+          await _startQuizLocal(examId: examId, examTitle: examTitle);
+        }
+        break;
+
+      case 'quiz_progress':
+        final scorePeerId = (msg['peerId'] ?? fromId).toString();
+        if (scorePeerId.isEmpty) return;
+        if (mounted) {
+          setState(() {
+            _quizScores[scorePeerId] = LiveQuizScoreEntry(
+              peerId: scorePeerId,
+              name: (msg['name'] ?? 'Thành viên').toString(),
+              correct: (msg['correct'] as num?)?.toInt() ?? 0,
+              answered: (msg['answered'] as num?)?.toInt() ?? 0,
+              total: (msg['total'] as num?)?.toInt() ?? _quizQuestions.length,
+              finished: msg['finished'] == true,
+            );
+          });
+        }
+        break;
     }
+  }
+
+  Future<void> _openQuizPicker() async {
+    if (!widget.isHost) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chỉ chủ phòng Live mới có quyền chọn đề Quiz.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final exam = await LiveQuizPickerSheet.show(context);
+    if (exam == null) return;
+
+    await _startQuizLocal(examId: exam.id, examTitle: exam.tieuDe);
+    _sendSignal('quiz_start', {
+      'peerId': _myPeerId,
+      'fromHost': true,
+      'examId': exam.id,
+      'examTitle': exam.tieuDe,
+    });
+  }
+
+  Future<void> _startQuizLocal({
+    required String examId,
+    required String examTitle,
+  }) async {
+    if (!mounted) return;
+    setState(() {
+      _quizVisible = true;
+      _quizLoading = true;
+      _quizExamId = examId;
+      _quizExamTitle = examTitle;
+      _quizQuestions = [];
+      _quizCurrentIndex = 0;
+      _quizSelectedAnswerId = null;
+      _quizMyCorrect = 0;
+      _quizMyAnswered = 0;
+      _quizFinished = false;
+      _quizScores.clear();
+    });
+
+    try {
+      final questions = await ExamService.getExamQuestions(examId);
+      if (!mounted) return;
+      setState(() {
+        _quizQuestions = questions;
+        _quizLoading = false;
+        _quizScores[_myPeerId] = LiveQuizScoreEntry(
+          peerId: _myPeerId,
+          name: _myName,
+          correct: 0,
+          answered: 0,
+          total: questions.length,
+          finished: false,
+        );
+      });
+      _broadcastQuizProgress();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _quizLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể tải câu hỏi Quiz: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _broadcastQuizProgress() {
+    _sendSignal('quiz_progress', {
+      'peerId': _myPeerId,
+      'name': _myName,
+      'correct': _quizMyCorrect,
+      'answered': _quizMyAnswered,
+      'total': _quizQuestions.length,
+      'finished': _quizFinished,
+    });
+  }
+
+  void _handleQuizAnswer(String answerId, bool isCorrect) {
+    if (_quizSelectedAnswerId != null || _quizFinished) return;
+    setState(() {
+      _quizSelectedAnswerId = answerId;
+      _quizMyAnswered += 1;
+      if (isCorrect) _quizMyCorrect += 1;
+      _quizScores[_myPeerId] = LiveQuizScoreEntry(
+        peerId: _myPeerId,
+        name: _myName,
+        correct: _quizMyCorrect,
+        answered: _quizMyAnswered,
+        total: _quizQuestions.length,
+        finished: false,
+      );
+    });
+    _broadcastQuizProgress();
+  }
+
+  void _handleQuizNext() {
+    if (_quizCurrentIndex + 1 < _quizQuestions.length) {
+      setState(() {
+        _quizCurrentIndex += 1;
+        _quizSelectedAnswerId = null;
+      });
+    } else {
+      setState(() {
+        _quizFinished = true;
+        _quizScores[_myPeerId] = LiveQuizScoreEntry(
+          peerId: _myPeerId,
+          name: _myName,
+          correct: _quizMyCorrect,
+          answered: _quizMyAnswered,
+          total: _quizQuestions.length,
+          finished: true,
+        );
+      });
+      _broadcastQuizProgress();
+    }
+  }
+
+  void _replayQuiz() {
+    setState(() {
+      _quizCurrentIndex = 0;
+      _quizSelectedAnswerId = null;
+      _quizMyCorrect = 0;
+      _quizMyAnswered = 0;
+      _quizFinished = false;
+      _quizScores[_myPeerId] = LiveQuizScoreEntry(
+        peerId: _myPeerId,
+        name: _myName,
+        correct: 0,
+        answered: 0,
+        total: _quizQuestions.length,
+        finished: false,
+      );
+    });
+    _broadcastQuizProgress();
   }
 
   Future<_RemoteParticipant> _getOrCreatePeer(
@@ -1007,29 +1191,64 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                 ),
               ),
 
-            // Lưới video
-            Expanded(
-              child: _isInitializing
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
-                      child: tiles.length == 1
-                          ? tiles.first
-                          : GridView.builder(
-                              itemCount: tiles.length,
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: crossAxisCount,
-                                crossAxisSpacing: 10,
-                                mainAxisSpacing: 10,
-                                childAspectRatio: 0.85,
+            // Lưới video (thu nhỏ thành dải ngang khi đang chơi Quiz)
+            if (_quizVisible) ...[
+              SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  itemCount: tiles.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) => SizedBox(
+                    width: 144,
+                    child: tiles[idx],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: LiveQuizPanel(
+                  examTitle: _quizExamTitle,
+                  isLoading: _quizLoading,
+                  questions: _quizQuestions,
+                  currentIndex: _quizCurrentIndex,
+                  selectedAnswerId: _quizSelectedAnswerId,
+                  myCorrect: _quizMyCorrect,
+                  myAnswered: _quizMyAnswered,
+                  isFinished: _quizFinished,
+                  leaderboard: _quizScores.values.toList(),
+                  myPeerId: _myPeerId,
+                  isHost: widget.isHost,
+                  onPickAnotherExam: _openQuizPicker,
+                  onClose: () => setState(() => _quizVisible = false),
+                  onSelectAnswer: _handleQuizAnswer,
+                  onNextQuestion: _handleQuizNext,
+                  onReplay: _replayQuiz,
+                ),
+              ),
+            ] else
+              Expanded(
+                child: _isInitializing
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                        child: tiles.length == 1
+                            ? tiles.first
+                            : GridView.builder(
+                                itemCount: tiles.length,
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                  childAspectRatio: 0.85,
+                                ),
+                                itemBuilder: (_, idx) => tiles[idx],
                               ),
-                              itemBuilder: (_, idx) => tiles[idx],
-                            ),
-                    ),
-            ),
+                      ),
+              ),
 
             // Thanh điều khiển kiểu Google Meet
             Container(
@@ -1078,6 +1297,26 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                         ? const Color(0xFF565CEB)
                         : const Color(0xFF3C4043),
                     onTap: _toggleScreenShare,
+                  ),
+                  _buildControlButton(
+                    icon: Icons.quiz_rounded,
+                    tooltip: _quizExamId == null
+                        ? (widget.isHost
+                            ? 'Chơi Quiz cùng phòng'
+                            : 'Chờ chủ phòng chọn Quiz')
+                        : (_quizVisible ? 'Ẩn Quiz' : 'Mở lại Quiz'),
+                    bgColor: _quizVisible
+                        ? const Color(0xFF565CEB)
+                        : const Color(0xFF3C4043),
+                    onTap: () {
+                      if (_quizExamId != null && !_quizVisible) {
+                        setState(() => _quizVisible = true);
+                      } else if (_quizVisible) {
+                        setState(() => _quizVisible = false);
+                      } else {
+                        _openQuizPicker();
+                      }
+                    },
                   ),
                   _buildControlButton(
                     icon: Icons.chat_bubble_outline_rounded,

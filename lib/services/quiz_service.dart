@@ -400,6 +400,9 @@ class QuizService {
           if (q['hinh_anh_url'] != null &&
               q['hinh_anh_url'].toString().trim().isNotEmpty)
             'hinh_anh_url': q['hinh_anh_url'].toString().trim(),
+          if (q['am_thanh_url'] != null &&
+              q['am_thanh_url'].toString().trim().isNotEmpty)
+            'am_thanh_url': q['am_thanh_url'].toString().trim(),
           'thu_tu': i + 1,
         };
 

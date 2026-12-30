@@ -10,6 +10,7 @@ import '../../widgets/common/app_logo.dart';
 import '../home/home_screen.dart';
 import 'admin_question_import_screen.dart';
 import 'admin_question_screen.dart';
+import 'admin_report_screen.dart';
 import 'admin_subject_screen.dart';
 import 'quiz_set_management_screen.dart';
 import 'user_management_screen.dart';
@@ -64,6 +65,11 @@ class _AdminScreenState extends State<AdminScreen> {
       label: 'Người dùng',
       icon: Icons.people_outline_rounded,
       activeIcon: Icons.people_rounded,
+    ),
+    _AdminTab(
+      label: 'Báo cáo',
+      icon: Icons.flag_outlined,
+      activeIcon: Icons.flag_rounded,
     ),
   ];
 
@@ -399,6 +405,16 @@ class _AdminScreenState extends State<AdminScreen> {
                                   textPrimary: textPrimary,
                                   textSub: textSub,
                                   onTap: () => _selectTab(4),
+                                ),
+                                Divider(height: 1, indent: 64, color: border),
+                                _buildShortcutRow(
+                                  icon: Icons.flag_rounded,
+                                  color: const Color(0xFFDC2626),
+                                  title: 'Báo cáo & Góp ý',
+                                  subtitle: 'Xem và xử lý phản hồi từ người dùng',
+                                  textPrimary: textPrimary,
+                                  textSub: textSub,
+                                  onTap: () => _selectTab(5),
                                 ),
                               ],
                             ),
@@ -807,6 +823,7 @@ class _AdminScreenState extends State<AdminScreen> {
               const AdminSubjectScreen(showBackButton: false),
               const AdminQuestionScreen(showBackButton: false),
               const UserManagementScreen(showBackButton: false),
+              const AdminReportScreen(showBackButton: false),
             ],
           ),
           bottomNavigationBar: _buildBottomNavigation(isDark),

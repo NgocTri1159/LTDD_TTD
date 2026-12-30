@@ -785,6 +785,18 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                           ? AppTheme.darkBackground
                                           : const Color(0xFFF1F5F9),
                                     ),
+                                    if (exam.tenNguoiTao != null &&
+                                        exam.tenNguoiTao!.trim().isNotEmpty)
+                                      _buildMetaChip(
+                                        icon: Icons.person_outline_rounded,
+                                        label: exam.tenNguoiTao!,
+                                        color: isDark
+                                            ? AppTheme.darkTextSecondary
+                                            : const Color(0xFF475569),
+                                        bgColor: isDark
+                                            ? AppTheme.darkBackground
+                                            : const Color(0xFFF1F5F9),
+                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: 14),

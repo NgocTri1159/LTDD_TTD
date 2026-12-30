@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
 import 'dart:math';
@@ -31,6 +32,7 @@ import '../../services/subject_service.dart';
 import '../../screens/friends/friends_tab.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common/app_logo.dart';
+import '../../widgets/common/report_sheet.dart';
 import '../admin/admin_screen.dart';
 import '../live/live_meet_hub_screen.dart';
 import '../quiz/bookmarked_questions_screen.dart';
@@ -130,12 +132,16 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
+  String _profileName = '';
+  String _profileAvatarUrl = '';
+
   @override
   void initState() {
     super.initState();
     _isAdminUser = widget.fromAdmin;
     _subjectsFuture = SubjectService.getAllSubjects();
     _checkAdminRole();
+    _loadUserProfile();
     _loadNotifications();
     _loadStreakStats();
     _loadUnreadChatCount();
@@ -944,7 +950,45 @@ class _HomeScreenState extends State<HomeScreen> {
 
   User? get currentUser => FirebaseAuth.instance.currentUser;
 
+  Future<void> _loadUserProfile() async {
+    final user = currentUser;
+    if (user == null) return;
+    try {
+      Map<String, dynamic>? row;
+
+      // 1. Ưu tiên tìm theo email (giống ProfileScreen)
+      if (user.email != null && user.email!.trim().isNotEmpty) {
+        row = await Supabase.instance.client
+            .from('nguoi_dung')
+            .select()
+            .ilike('email', user.email!.trim())
+            .maybeSingle();
+      }
+
+      // 2. Fallback tìm theo id
+      row ??= await Supabase.instance.client
+          .from('nguoi_dung')
+          .select()
+          .eq('id', user.uid)
+          .maybeSingle();
+
+      if (row != null && mounted) {
+        final dbName =
+            (row['ten_hien_thi'] ?? row['ho_ten'] ?? '').toString().trim();
+        final dbAvatar =
+            (row['anh_dai_dien'] ?? row['avatar_url'] ?? '').toString().trim();
+        setState(() {
+          _profileName = dbName;
+          _profileAvatarUrl = dbAvatar;
+        });
+      }
+    } catch (e) {
+      debugPrint('LOAD HOME PROFILE ERROR: $e');
+    }
+  }
+
   String get userName {
+    if (_profileName.isNotEmpty) return _profileName;
     final name = currentUser?.displayName;
     if (name != null && name.trim().isNotEmpty) {
       return name.trim();
@@ -953,17 +997,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return email.split('@').first;
   }
 
-  String get userPhotoUrl => (currentUser?.photoURL ?? '').trim();
+  String get userPhotoUrl {
+    if (_profileAvatarUrl.isNotEmpty) return _profileAvatarUrl;
+    return (currentUser?.photoURL ?? '').trim();
+  }
 
   Future<void> _openProfileScreen() async {
-    final updated = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => const ProfileScreen(),
       ),
     );
-    if (updated == true && mounted) {
-      setState(() {});
+    if (mounted) {
+      await _loadUserProfile();
     }
   }
 
@@ -1837,32 +1884,46 @@ class _HomeScreenState extends State<HomeScreen> {
             : null,
       ),
       child: ClipOval(
-        child: userPhotoUrl.isNotEmpty
-            ? Image.network(
-                userPhotoUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Center(
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF282B78),
-                    ),
-                  ),
-                ),
-              )
-            : Center(
-                child: Text(
-                  initial,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFF282B78),
-                  ),
-                ),
-              ),
+        child: _buildAvatarImage(initial, fontSize),
       ),
+    );
+  }
+
+  Widget _buildAvatarImage(String initial, double fontSize) {
+    final fallback = Center(
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          color: const Color(0xFF282B78),
+        ),
+      ),
+    );
+
+    final url = userPhotoUrl.trim();
+    if (url.isEmpty) return fallback;
+
+    if (url.startsWith('data:image')) {
+      try {
+        final commaIdx = url.indexOf(',');
+        if (commaIdx != -1) {
+          final bytes = base64Decode(url.substring(commaIdx + 1));
+          return Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback,
+          );
+        }
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
     );
   }
 
@@ -2385,37 +2446,100 @@ class _HomeScreenState extends State<HomeScreen> {
   // LƯỚI MÔN HỌC (API THẬT)
   // =========================
 
-  Color _getSubjectColor(String? colorValue) {
-    if (colorValue == null || colorValue.trim().isEmpty) {
-      return primaryPurple;
+  ({IconData icon, Color color}) _resolveSubjectVisual(SubjectModel subject) {
+    final rawName = subject.tenMon.trim().toLowerCase();
+    final rawIcon = (subject.bieuTuong ?? '').trim().toLowerCase();
+    final key = '$rawName $rawIcon';
+
+    if (key.contains('toán') || key.contains('math') || key.contains('calc')) {
+      return (icon: Icons.calculate_rounded, color: const Color(0xFF2563EB));
     }
-    try {
-      String hex = colorValue.trim().replaceAll('#', '');
-      if (hex.length == 6) {
-        hex = 'FF$hex';
-      }
-      if (hex.length != 8) {
-        return primaryPurple;
-      }
-      return Color(int.parse(hex, radix: 16));
-    } catch (_) {
-      return primaryPurple;
+    if (key.contains('vật lý') || key.contains('lý') || key.contains('phys')) {
+      return (icon: Icons.bolt_rounded, color: const Color(0xFFD97706));
     }
+    if (key.contains('hóa') || key.contains('chem') || key.contains('scien')) {
+      return (icon: Icons.science_rounded, color: const Color(0xFF059669));
+    }
+    if (key.contains('sinh') || key.contains('bio')) {
+      return (icon: Icons.biotech_rounded, color: const Color(0xFF16A34A));
+    }
+    if (key.contains('lập trình') ||
+        key.contains('tin học') ||
+        key.contains('cntt') ||
+        key.contains('code') ||
+        key.contains('it')) {
+      return (icon: Icons.code_rounded, color: const Color(0xFF4F46E5));
+    }
+    if (key.contains('tiếng anh') ||
+        key.contains('ngoại ngữ') ||
+        key.contains('english') ||
+        key.contains('lang')) {
+      return (icon: Icons.translate_rounded, color: const Color(0xFF0284C7));
+    }
+    if (key.contains('ngữ văn') ||
+        key.contains('văn') ||
+        key.contains('liter')) {
+      return (icon: Icons.auto_stories_rounded, color: const Color(0xFFE11D48));
+    }
+    if (key.contains('lịch sử') ||
+        key.contains('sử') ||
+        key.contains('hist')) {
+      return (
+        icon: Icons.account_balance_rounded,
+        color: const Color(0xFFB45309),
+      );
+    }
+    if (key.contains('địa') || key.contains('geo')) {
+      return (icon: Icons.public_rounded, color: const Color(0xFF0D9488));
+    }
+    if (key.contains('âm nhạc') ||
+        key.contains('nhạc') ||
+        key.contains('music')) {
+      return (icon: Icons.music_note_rounded, color: const Color(0xFFDB2777));
+    }
+    if (key.contains('mỹ thuật') ||
+        key.contains('hội họa') ||
+        key.contains('art')) {
+      return (icon: Icons.palette_rounded, color: const Color(0xFF9333EA));
+    }
+    if (key.contains('thể dục') || key.contains('sport')) {
+      return (
+        icon: Icons.sports_soccer_rounded,
+        color: const Color(0xFFEA580C),
+      );
+    }
+    if (key.contains('gdcd') ||
+        key.contains('công dân') ||
+        key.contains('pháp luật')) {
+      return (icon: Icons.balance_rounded, color: const Color(0xFF475569));
+    }
+    if (key.contains('khác') || key.contains('other')) {
+      return (icon: Icons.category_rounded, color: const Color(0xFF64748B));
+    }
+
+    const fallbackList = [
+      (icon: Icons.lightbulb_rounded, color: Color(0xFF565CEB)),
+      (icon: Icons.extension_rounded, color: Color(0xFF0891B2)),
+      (icon: Icons.school_rounded, color: Color(0xFF7C3AED)),
+      (icon: Icons.psychology_rounded, color: Color(0xFFEA580C)),
+    ];
+    return fallbackList[rawName.hashCode.abs() % fallbackList.length];
   }
 
-  Widget _buildSubjectIcon(SubjectModel subject, Color color) {
+  Widget _buildSubjectIcon(SubjectModel subject, IconData fallbackIcon, Color color) {
     final symbol = subject.bieuTuong?.trim();
-    if (symbol != null && symbol.isNotEmpty) {
-      if (symbol.characters.length <= 2) {
-        return Text(
-          symbol,
-          style: const TextStyle(fontSize: 25),
-          textAlign: TextAlign.center,
-        );
-      }
+    if (symbol != null &&
+        symbol.isNotEmpty &&
+        symbol.characters.length <= 2 &&
+        RegExp(r'[^\x00-\x7F]').hasMatch(symbol)) {
+      return Text(
+        symbol,
+        style: const TextStyle(fontSize: 25),
+        textAlign: TextAlign.center,
+      );
     }
     return Icon(
-      Icons.menu_book_rounded,
+      fallbackIcon,
       color: color,
       size: 27,
     );
@@ -2508,7 +2632,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           itemBuilder: (context, index) {
             final subject = subjects[index];
-            final color = _getSubjectColor(subject.mauSac);
+            final visual = _resolveSubjectVisual(subject);
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final iconColor = isDark ? const Color(0xFF9EA4FF) : primaryPurple;
+            final tileBg = isDark
+                ? primaryPurple.withValues(alpha: 0.18)
+                : cardLavender;
 
             return InkWell(
               onTap: () async {
@@ -2530,11 +2659,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 58,
                     height: 58,
                     decoration: BoxDecoration(
-                      color: cardLavender,
+                      color: tileBg,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     alignment: Alignment.center,
-                    child: _buildSubjectIcon(subject, color),
+                    child: _buildSubjectIcon(subject, visual.icon, iconColor),
                   ),
                   const SizedBox(height: 7),
                   Text(
@@ -2699,6 +2828,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: Icons.headset_mic_outlined,
                   title: 'Hỗ trợ',
                   onTap: _openSupportSheet,
+                ),
+                _buildSettingTile(
+                  icon: Icons.flag_outlined,
+                  title: 'Báo cáo / Góp ý',
+                  onTap: () => ReportSheet.show(context),
                 ),
                 _buildSettingTile(
                   icon: Icons.logout_rounded,

@@ -811,28 +811,30 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                               ),
                             ],
                           ),
-                          child: SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'Trạng thái hoạt động',
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: darkText,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                'Trạng thái hoạt động',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: darkText,
+                                ),
                               ),
-                            ),
-                            subtitle: Text(
-                              _status
-                                  ? 'Đang hoạt động (Học viên có thể nhìn thấy và làm bài)'
-                                  : 'Đã khóa (Chỉ Admin nhìn thấy, học viên bị ẩn)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _status
-                                    ? const Color(0xFF16A34A)
-                                    : const Color(0xFFDC2626),
+                              subtitle: Text(
+                                _status
+                                    ? 'Đang hoạt động (Học viên có thể nhìn thấy và làm bài)'
+                                    : 'Đã khóa (Chỉ Admin nhìn thấy, học viên bị ẩn)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _status
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFFDC2626),
+                                ),
                               ),
-                            ),
                             value: _status,
                             activeTrackColor:
                                 primaryPurple.withValues(alpha: 0.35),
@@ -840,6 +842,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                             onChanged: _isLoading
                                 ? null
                                 : (value) => setState(() => _status = value),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 20),

@@ -1,13 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:core';
 import 'dart:core' as core;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../services/backend_service.dart';
+import '../../services/question_media_service.dart';
 import '../../services/quiz_service.dart';
+import '../../widgets/chat/voice_message_bubble.dart';
 
 Widget _buildSmartImage(
   core.String source, {
@@ -83,6 +90,7 @@ class _UserQuestionItem {
   core.String correctAnswer;
   core.List<core.String> wrongAnswers;
   core.String imageUrl;
+  core.String audioUrl;
   core.String? bankQuestionId;
 
   _UserQuestionItem({
@@ -90,6 +98,7 @@ class _UserQuestionItem {
     required this.correctAnswer,
     required this.wrongAnswers,
     this.imageUrl = '',
+    this.audioUrl = '',
     this.bankQuestionId,
   });
 }
@@ -520,6 +529,7 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
             correctAnswer: correctText,
             wrongAnswers: wrongList.take(3).toList(),
             imageUrl: (q['hinh_anh_url'] ?? q['hinh_anh'] ?? '').toString(),
+            audioUrl: (q['am_thanh_url'] ?? '').toString(),
             bankQuestionId: q['id'].toString(),
           ),
         );
@@ -565,6 +575,7 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
         return <core.String, dynamic>{
           'noi_dung': q.content.trim(),
           if (q.imageUrl.trim().isNotEmpty) 'hinh_anh_url': q.imageUrl.trim(),
+          if (q.audioUrl.trim().isNotEmpty) 'am_thanh_url': q.audioUrl.trim(),
           'options': allOptions,
         };
       }).toList();
@@ -1241,6 +1252,34 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                                     ),
                                                   ),
                                                 ),
+                                                if (q.audioUrl
+                                                    .trim()
+                                                    .isNotEmpty)
+                                                  Container(
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                      left: 6,
+                                                    ),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                        0xFFFEF3C7,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        6,
+                                                      ),
+                                                    ),
+                                                    child: const Icon(
+                                                      Icons.volume_up_rounded,
+                                                      size: 13,
+                                                      color: Color(0xFFD97706),
+                                                    ),
+                                                  ),
                                                 if (q.bankQuestionId != null)
                                                   Container(
                                                     margin:
@@ -1442,7 +1481,15 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
   final TextEditingController _wrong3Controller = TextEditingController();
 
   core.String _imageSource = '';
+  core.String _audioUrl = '';
   bool _isUploading = false;
+  bool _isUploadingAudio = false;
+
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  int _audioDurationSeconds = 0;
+  Timer? _recordTimer;
 
   @override
   void initState() {
@@ -1452,6 +1499,7 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
       _questionController.text = item.content;
       _correctAnswerController.text = item.correctAnswer;
       _imageSource = item.imageUrl;
+      _audioUrl = item.audioUrl;
       if (item.wrongAnswers.isNotEmpty) {
         _wrong1Controller.text = item.wrongAnswers[0];
       }
@@ -1466,12 +1514,207 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _audioRecorder.dispose();
     _questionController.dispose();
     _correctAnswerController.dispose();
     _wrong1Controller.dispose();
     _wrong2Controller.dispose();
     _wrong3Controller.dispose();
     super.dispose();
+  }
+
+  core.String? _extractUploadedUrl(core.Map<core.String, dynamic> file) {
+    final direct = file['url']?.toString().trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final data = file['data'];
+    if (data is core.Map) {
+      final nested = data['url']?.toString().trim();
+      if (nested != null && nested.isNotEmpty) return nested;
+    }
+    return null;
+  }
+
+  core.String _formatSeconds(int total) {
+    final m = (total ~/ 60).toString().padLeft(2, '0');
+    final s = (total % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  core.Future<void> _pickAudio() async {
+    if (_isUploadingAudio || _isRecording) return;
+    setState(() => _isUploadingAudio = true);
+    try {
+      final file = await QuestionMediaService.pickAndUploadAudio();
+      if (file == null) return;
+      final url = _extractUploadedUrl(file);
+      if (url == null) {
+        throw core.Exception('Không nhận được URL âm thanh.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _audioUrl = url;
+        _audioDurationSeconds = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tải lên file âm thanh thành công!'),
+          backgroundColor: Color(0xFF16A34A),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể tải âm thanh: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingAudio = false);
+    }
+  }
+
+  core.Future<void> _startRecording() async {
+    if (_isRecording || _isUploadingAudio) return;
+    try {
+      final hasPermission = await _audioRecorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng cấp quyền micro để thu âm câu hỏi.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      if (kIsWeb) {
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.opus),
+          path: '',
+        );
+      } else {
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/user_question_${core.DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc),
+          path: path,
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+      });
+
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const core.Duration(seconds: 1), (_) {
+        if (!mounted || !_isRecording) return;
+        setState(() => _recordSeconds++);
+        if (_recordSeconds >= 180) {
+          _stopAndUploadRecording();
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể bắt đầu thu âm: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  core.Future<void> _cancelRecording() async {
+    _recordTimer?.cancel();
+    try {
+      await _audioRecorder.cancel();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+    }
+  }
+
+  core.Future<void> _stopAndUploadRecording() async {
+    if (!_isRecording) return;
+    _recordTimer?.cancel();
+    final duration = _recordSeconds < 1 ? 1 : _recordSeconds;
+
+    setState(() {
+      _isRecording = false;
+      _isUploadingAudio = true;
+    });
+
+    try {
+      final path = await _audioRecorder.stop();
+      if (path == null || path.isEmpty) {
+        throw core.Exception('Không thu được file ghi âm.');
+      }
+
+      final Uint8List bytes;
+      final core.String ext;
+      final core.String mimeType;
+      if (kIsWeb) {
+        final resp = await http.get(core.Uri.parse(path));
+        bytes = resp.bodyBytes;
+        ext = 'webm';
+        mimeType = 'audio/webm';
+      } else {
+        bytes = await XFile(path).readAsBytes();
+        ext = 'm4a';
+        mimeType = 'audio/mp4';
+      }
+
+      final file = await BackendService.uploadFile(
+        bytes: bytes,
+        filename:
+            'user_question_voice_${core.DateTime.now().millisecondsSinceEpoch}.$ext',
+        mimeType: mimeType,
+      );
+      final url = _extractUploadedUrl(file);
+      if (url == null) {
+        throw core.Exception('Không nhận được URL âm thanh sau khi tải lên.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _audioUrl = url;
+        _audioDurationSeconds = duration;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Thu âm & tải lên thành công!'),
+          backgroundColor: Color(0xFF16A34A),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lỗi thu âm: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingAudio = false;
+          _recordSeconds = 0;
+        });
+      }
+    }
   }
 
   core.Future<void> _pickImage() async {
@@ -1521,6 +1764,7 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
         correctAnswer: correct,
         wrongAnswers: [w1, w2, w3],
         imageUrl: _imageSource,
+        audioUrl: _audioUrl,
         bankQuestionId: widget.initialItem?.bankQuestionId,
       ),
     );
@@ -1729,6 +1973,217 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
+                      // Khu vực thêm giọng nói / file âm thanh cho câu hỏi
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFE1E4F5),
+                            width: 1.4,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.graphic_eq_rounded,
+                                  size: 18,
+                                  color: primaryPurple,
+                                ),
+                                SizedBox(width: 7),
+                                Text(
+                                  'Giọng nói / Âm thanh câu hỏi (tùy chọn)',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: darkText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (_isRecording)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.fiber_manual_record_rounded,
+                                      color: Color(0xFFDC2626),
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Đang thu âm... ${_formatSeconds(_recordSeconds)}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFB91C1C),
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TextButton(
+                                      onPressed: _cancelRecording,
+                                      child: const Text(
+                                        'Hủy',
+                                        style: TextStyle(
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: _stopAndUploadRecording,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFDC2626),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                      ),
+                                      child: const Text('Dừng & Lưu'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else if (_isUploadingAudio)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: primaryPurple,
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      'Đang tải âm thanh lên...',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF5D617A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _startRecording,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: primaryPurple,
+                                        side: const BorderSide(
+                                          color: Color(0xFFD0D5EE),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(11),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.mic_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text(
+                                        'Thu âm trực tiếp',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _pickAudio,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: primaryPurple,
+                                        side: const BorderSide(
+                                          color: Color(0xFFD0D5EE),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(11),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.audio_file_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text(
+                                        'Chọn file âm thanh',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (_audioUrl.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: VoiceMessageBubble(
+                                      url: _audioUrl,
+                                      durationSeconds: _audioDurationSeconds,
+                                      isMe: false,
+                                      primaryColor: primaryPurple,
+                                      textColor: darkText,
+                                      subColor: const Color(0xFF5D617A),
+                                      label: 'Nghe thử âm thanh',
+                                      expand: true,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: 'Xóa âm thanh',
+                                    onPressed: () => setState(() {
+                                      _audioUrl = '';
+                                      _audioDurationSeconds = 0;
+                                    }),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.red,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       const Text(
                         'Câu hỏi:',
                         style: TextStyle(

@@ -58,9 +58,47 @@ class ExamService {
           .order('ngay_tao', ascending: false)
           .range(offset, offset + limit - 1);
 
-      return (response as List)
-          .map((item) => ExamModel.fromJson(Map<String, dynamic>.from(item as Map)))
+      final rows = (response as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
+
+      // Lấy tên người tạo theo danh sách nguoi_tao_id (an toàn kể cả khi chưa có FK join)
+      final creatorIds = rows
+          .map((r) => (r['nguoi_tao_id'] ?? '').toString().trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+
+      final creatorNames = <String, String>{};
+      if (creatorIds.isNotEmpty) {
+        try {
+          final usersRes = await _supabase
+              .from('nguoi_dung')
+              .select('id, ho_ten, email')
+              .inFilter('id', creatorIds);
+
+          for (final u in (usersRes as List)) {
+            final map = Map<String, dynamic>.from(u as Map);
+            final id = (map['id'] ?? '').toString().trim();
+            final hoTen = (map['ho_ten'] ?? '').toString().trim();
+            final email = (map['email'] ?? '').toString().trim();
+            final display = hoTen.isNotEmpty
+                ? hoTen
+                : (email.contains('@') ? email.split('@').first : '');
+            if (id.isNotEmpty && display.isNotEmpty) {
+              creatorNames[id] = display;
+            }
+          }
+        } catch (_) {}
+      }
+
+      return rows.map((row) {
+        final cid = (row['nguoi_tao_id'] ?? '').toString().trim();
+        if (cid.isNotEmpty && creatorNames.containsKey(cid)) {
+          row['ten_nguoi_tao'] = creatorNames[cid];
+        }
+        return ExamModel.fromJson(row);
+      }).toList();
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải danh sách đề thi: ${e.message}');
     } catch (e) {
@@ -82,7 +120,28 @@ class ExamService {
           .eq('id', examId)
           .single();
 
-      return ExamModel.fromJson(Map<String, dynamic>.from(response));
+      final row = Map<String, dynamic>.from(response);
+      final cid = (row['nguoi_tao_id'] ?? '').toString().trim();
+      if (cid.isNotEmpty) {
+        try {
+          final u = await _supabase
+              .from('nguoi_dung')
+              .select('ho_ten, email')
+              .eq('id', cid)
+              .maybeSingle();
+          if (u != null) {
+            final hoTen = (u['ho_ten'] ?? '').toString().trim();
+            final email = (u['email'] ?? '').toString().trim();
+            final display = hoTen.isNotEmpty
+                ? hoTen
+                : (email.contains('@') ? email.split('@').first : '');
+            if (display.isNotEmpty) {
+              row['ten_nguoi_tao'] = display;
+            }
+          }
+        } catch (_) {}
+      }
+      return ExamModel.fromJson(row);
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải chi tiết đề thi: ${e.message}');
     } catch (e) {

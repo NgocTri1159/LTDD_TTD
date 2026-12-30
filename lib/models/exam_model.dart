@@ -16,6 +16,7 @@ class ExamModel {
 
   // Dữ liệu mở rộng từ join truy vấn
   final String? tenMonHoc;
+  final String? tenNguoiTao;
   final int? soLuongCauHoi;
 
   const ExamModel({
@@ -33,6 +34,7 @@ class ExamModel {
     this.ngayTao,
     this.capNhatLuc,
     this.tenMonHoc,
+    this.tenNguoiTao,
     this.soLuongCauHoi,
   });
 
@@ -58,6 +60,22 @@ class ExamModel {
       subjectName = json['mon_hoc']['ten_mon'] as String?;
     } else if (json['ten_mon'] != null) {
       subjectName = json['ten_mon'] as String?;
+    }
+
+    // Xử lý tên người tạo bộ đề nếu có
+    String? creatorName;
+    if (json['ten_nguoi_tao'] != null &&
+        json['ten_nguoi_tao'].toString().trim().isNotEmpty) {
+      creatorName = json['ten_nguoi_tao'].toString().trim();
+    } else if (json['nguoi_dung'] is Map) {
+      final map = json['nguoi_dung'] as Map;
+      final hoTen = (map['ho_ten'] ?? '').toString().trim();
+      final email = (map['email'] ?? '').toString().trim();
+      if (hoTen.isNotEmpty) {
+        creatorName = hoTen;
+      } else if (email.contains('@')) {
+        creatorName = email.split('@').first;
+      }
     }
 
     // Xử lý số lượng câu hỏi từ join hoặc count
@@ -88,6 +106,7 @@ class ExamModel {
           ? DateTime.tryParse(json['cap_nhat_luc'].toString())
           : null,
       tenMonHoc: subjectName,
+      tenNguoiTao: creatorName,
       soLuongCauHoi: count,
     );
   }

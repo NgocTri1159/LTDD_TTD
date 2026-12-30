@@ -142,6 +142,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
       roomTitle: customTitle.isNotEmpty ? customTitle : 'Phòng #$code',
       isPrivate: _createPrivate,
       password: _createPrivate ? _passwordController.text.trim() : '',
+      isHost: true,
     );
   }
 
@@ -155,6 +156,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
       roomTitle: room.roomTitle,
       isPrivate: room.isPrivate,
       password: room.password,
+      isHost: false,
     );
   }
 
@@ -181,6 +183,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
       roomTitle: 'Phòng #$code',
       isPrivate: false,
       password: '',
+      isHost: false,
     );
   }
 
@@ -268,6 +271,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
     required String roomTitle,
     required bool isPrivate,
     required String password,
+    required bool isHost,
   }) {
     Navigator.push(
       context,
@@ -279,6 +283,7 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
           roomPassword: password,
           initialMicOn: _initialMicOn,
           initialCamOn: _initialCamOn,
+          isHost: isHost,
         ),
       ),
     );
@@ -460,33 +465,36 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
                               ],
                             ),
                             const SizedBox(height: 10),
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                'Phòng riêng tư (có mật khẩu)',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
+                            Material(
+                              type: MaterialType.transparency,
+                              child: SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  'Phòng riêng tư (có mật khẩu)',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary,
+                                  ),
                                 ),
+                                subtitle: Text(
+                                  _createPrivate
+                                      ? 'Chỉ người có mật khẩu mới vào được phòng'
+                                      : 'Mọi người đều có thể nhìn thấy & tham gia ngay',
+                                  style: TextStyle(fontSize: 12, color: textSub),
+                                ),
+                                secondary: Icon(
+                                  _createPrivate
+                                      ? Icons.lock_rounded
+                                      : Icons.public_rounded,
+                                  color: _createPrivate
+                                      ? const Color(0xFFD97706)
+                                      : const Color(0xFF0F9D6B),
+                                ),
+                                value: _createPrivate,
+                                onChanged: (v) =>
+                                    setState(() => _createPrivate = v),
                               ),
-                              subtitle: Text(
-                                _createPrivate
-                                    ? 'Chỉ người có mật khẩu mới vào được phòng'
-                                    : 'Mọi người đều có thể nhìn thấy & tham gia ngay',
-                                style: TextStyle(fontSize: 12, color: textSub),
-                              ),
-                              secondary: Icon(
-                                _createPrivate
-                                    ? Icons.lock_rounded
-                                    : Icons.public_rounded,
-                                color: _createPrivate
-                                    ? const Color(0xFFD97706)
-                                    : const Color(0xFF0F9D6B),
-                              ),
-                              value: _createPrivate,
-                              onChanged: (v) =>
-                                  setState(() => _createPrivate = v),
                             ),
                             if (_createPrivate) ...[
                               const SizedBox(height: 6),

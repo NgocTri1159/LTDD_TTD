@@ -91,4 +91,46 @@ class NotificationService {
       type: 'message',
     );
   }
+
+  /// Gửi thông báo cho người dùng khi Admin cập nhật trạng thái báo cáo
+  static Future<void> sendReportStatusUpdated({
+    required String receiverEmail,
+    required String reportTitle,
+    required String status,
+    String? adminReply,
+  }) async {
+    String statusText;
+    String title;
+    switch (status) {
+      case 'dang_xu_ly':
+        statusText = 'đang được xử lý';
+        title = 'Báo cáo đang được xử lý';
+        break;
+      case 'da_xu_ly':
+        statusText = 'đã được xử lý';
+        title = 'Báo cáo đã được xử lý';
+        break;
+      case 'tu_choi':
+        statusText = 'đã bị từ chối';
+        title = 'Báo cáo đã bị từ chối';
+        break;
+      case 'cho_xu_ly':
+      default:
+        statusText = 'đang chờ xử lý';
+        title = 'Cập nhật báo cáo';
+        break;
+    }
+
+    final cleanReply = (adminReply ?? '').trim();
+    final content = cleanReply.isNotEmpty
+        ? 'Báo cáo "$reportTitle" $statusText. Phản hồi từ Admin: $cleanReply'
+        : 'Báo cáo "$reportTitle" của bạn $statusText.';
+
+    await sendNotification(
+      receiverEmail: receiverEmail,
+      title: title,
+      content: content,
+      type: 'system',
+    );
+  }
 }

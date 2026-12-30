@@ -545,6 +545,7 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
                     builder: (_) => LiveMeetRoomScreen(
                       roomCode: _roomCode,
                       roomTitle: 'Live Phòng #$_roomCode',
+                      isHost: _isHost,
                     ),
                   ),
                 );
