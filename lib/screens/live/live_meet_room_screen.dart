@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
 import '../../services/exam_service.dart';
+import '../../services/live_directory_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
 import '../../widgets/live/live_quiz_panel.dart';
 
@@ -89,13 +90,20 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   final SupabaseClient _supabase = Supabase.instance.client;
   final RTCVideoRenderer _localRenderer = RTCVideoRenderer();
   RealtimeChannel? _signalChannel;
-  RealtimeChannel? _directoryChannel;
+  final LiveDirectoryService _directory = LiveDirectoryService.instance;
+  Timer? _heartbeatTimer;
+  final List<StreamSubscription<void>> _directorySubs = [];
 
   MediaStream? _localStream;
   MediaStream? _screenStream;
   final Map<String, _RemoteParticipant> _peers = {};
   final Map<String, Future<_RemoteParticipant>> _pendingPeers = {};
   final Map<String, Timer> _peerLeaveTimers = {};
+
+  // Những người đã báo rời phòng: bỏ qua Presence cũ còn sót của họ
+  final Set<String> _departedPeers = {};
+  bool _hasLeft = false;
+  Future<void>? _leaving;
 
   bool _isInitializing = true;
   bool _isDisposed = false;
@@ -169,25 +177,44 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     });
   }
 
+  /// Báo cho cả phòng biết mình rời đi. Tin nhắn được gửi ngay, trước khi
+  /// gỡ Presence hoặc đóng kênh. Gọi nhiều lần vẫn chỉ chạy một lần.
+  Future<void> _leaveRoom() => _leaving ??= _performLeave();
+
+  Future<void> _performLeave() async {
+    _hasLeft = true;
+    _isDisposed = true;
+    _quizTimer?.cancel();
+    _transferHostIfNeeded();
+    final channel = _signalChannel;
+    final leaveSent = channel?.sendBroadcastMessage(
+      event: 'signal',
+      payload: {'signal': 'leave', 'peerId': _myPeerId},
+    );
+    _stopAnnouncing();
+    try {
+      await leaveSent;
+      await channel?.untrack();
+    } catch (e) {
+      debugPrint('LIVE LEAVE ERROR: $e');
+    }
+  }
+
   @override
   void dispose() {
+    // Trường hợp thoát bằng nút back: gửi tin rời phòng rồi mới đóng kênh
+    final channel = _signalChannel;
+    final leaving = _leaveRoom();
+    if (channel != null) {
+      unawaited(leaving.whenComplete(() => _supabase.removeChannel(channel)));
+    }
+    _signalChannel = null;
     _isDisposed = true;
     _quizTimer?.cancel();
     for (final t in _peerLeaveTimers.values) {
       t.cancel();
     }
     _peerLeaveTimers.clear();
-    _transferHostIfNeeded();
-    _sendSignal('leave', {'peerId': _myPeerId});
-    if (_directoryChannel != null) {
-      unawaited(_directoryChannel!.untrack());
-      _directoryChannel = null;
-    }
-    if (_signalChannel != null) {
-      unawaited(_signalChannel!.untrack());
-      _supabase.removeChannel(_signalChannel!);
-      _signalChannel = null;
-    }
     for (final p in _peers.values) {
       unawaited(p.dispose());
     }
@@ -217,38 +244,38 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   }
 
   void _announcePresenceInDirectory() {
-    final payload = <String, dynamic>{
+    if (_isDisposed) return;
+    _directory.connect();
+    _directorySubs
+      ..add(_directory.ready.listen((_) => _sendRoomPing()))
+      ..add(_directory.discovers.listen((_) => _sendRoomPing()));
+    _sendRoomPing();
+    _heartbeatTimer = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _sendRoomPing(),
+    );
+  }
+
+  void _sendRoomPing() {
+    if (_isDisposed) return;
+    _directory.sendPing({
       'peerId': _myPeerId,
       'roomCode': widget.roomCode.trim(),
       'roomTitle': widget.roomTitle ?? 'Phòng #${widget.roomCode}',
       'isPrivate': widget.isPrivate,
       'password': widget.roomPassword,
       'name': _myName,
-    };
+    });
+  }
 
-    final channel = _supabase.channel('live_rooms_directory');
-    _directoryChannel = channel;
-
-    Future<void> safeTrack() async {
-      if (_isDisposed || _directoryChannel != channel) return;
-      try {
-        await channel.track(payload);
-      } catch (_) {}
+  void _stopAnnouncing() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    for (final sub in _directorySubs) {
+      unawaited(sub.cancel());
     }
-
-    // Kênh có thể đã được LiveMeetHubScreen subscribe sẵn trước đó,
-    // nên gọi track() ngay lập tức để thành viên vẫn luôn hiện diện trong danh sách phòng.
-    unawaited(safeTrack());
-
-    try {
-      channel.subscribe((status, _) {
-        if (status == RealtimeSubscribeStatus.subscribed && !_isDisposed) {
-          unawaited(safeTrack());
-        }
-      });
-    } catch (_) {
-      // Đã subscribe trước đó -> track() phía trên đã đăng ký thành công
-    }
+    _directorySubs.clear();
+    _directory.sendLeave(_myPeerId);
   }
 
   void _showParticipantsSheet() {
@@ -455,7 +482,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
           callback: (payload) {
             final map = Map<String, dynamic>.from(payload);
             final unwrapped =
-                (map['type'] == null && map['payload'] is Map)
+                (map['signal'] == null && map['payload'] is Map)
                     ? Map<String, dynamic>.from(map['payload'] as Map)
                     : map;
             unawaited(_handleSignal(unwrapped));
@@ -487,7 +514,11 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       for (final p in state.presences) {
         final data = p.payload;
         final peerId = (data['peerId'] ?? '').toString().trim();
-        if (peerId.isEmpty || peerId == _myPeerId) continue;
+        if (peerId.isEmpty ||
+            peerId == _myPeerId ||
+            _departedPeers.contains(peerId)) {
+          continue;
+        }
 
         activeIds.add(peerId);
         // Hủy timer xóa nếu peer vừa cập nhật lại Presence (tránh rớt người khi track() thay đổi)
@@ -503,6 +534,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
           micOn: micOn,
           camOn: camOn,
         );
+        if (_departedPeers.contains(peerId)) continue;
 
         // Để tránh cả 2 bên cùng gửi offer (glare), chỉ peer có peerId lớn hơn chủ động gọi.
         if (isNew && _myPeerId.compareTo(peerId) > 0) {
@@ -605,34 +637,44 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
           ),
         );
         if (stillPresent || !mounted) return;
-        final removed = _peers.remove(id);
-        if (removed != null) {
-          await removed.dispose();
-          if (mounted) setState(() {});
-        }
+        await _removePeer(id);
       });
     }
 
     if (mounted) setState(() {});
   }
 
+  /// Cập nhật giao diện trước, giải phóng kết nối sau để khung video mất ngay.
+  Future<void> _removePeer(String peerId) async {
+    _peerLeaveTimers.remove(peerId)?.cancel();
+    final removed = _peers.remove(peerId);
+    _quizScores.remove(peerId);
+    if (mounted) setState(() {});
+    await removed?.dispose();
+  }
+
   void _sendSignal(String type, Map<String, dynamic> data) {
     _signalChannel?.sendBroadcastMessage(
       event: 'signal',
-      payload: {'type': type, ...data},
+      // Không dùng khoá 'type' hay 'event': thư viện Realtime ghi đè hai khoá này
+      payload: {'signal': type, ...data},
     );
   }
 
   Future<void> _handleSignal(Map<String, dynamic> msg) async {
     final fromId = (msg['peerId'] ?? '').toString();
-    if (fromId.isEmpty || fromId == _myPeerId) return;
+    if (fromId.isEmpty ||
+        fromId == _myPeerId ||
+        _departedPeers.contains(fromId)) {
+      return;
+    }
 
     final targetId = msg['targetId']?.toString();
     if (targetId != null && targetId.isNotEmpty && targetId != _myPeerId) {
       return;
     }
 
-    final type = (msg['type'] ?? '').toString();
+    final type = (msg['signal'] ?? '').toString();
     if (type != 'leave') {
       _peerLeaveTimers.remove(fromId)?.cancel();
     }
@@ -774,11 +816,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         break;
 
       case 'leave':
-        final peer = _peers.remove(fromId);
-        if (peer != null) {
-          await peer.dispose();
-          if (mounted) setState(() {});
-        }
+        _departedPeers.add(fromId);
+        await _removePeer(fromId);
         break;
 
       case 'quiz_start':
@@ -1217,6 +1256,13 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     pc.onConnectionState = (state) {
       debugPrint('LIVE PEER $peerId CONNECTION STATE: $state');
     };
+
+    // Người này rời phòng trong lúc đang tạo kết nối
+    if (_departedPeers.contains(peerId)) {
+      await peer.dispose();
+      peer.pc = null;
+      return peer;
+    }
 
     _peers[peerId] = peer;
     if (mounted) setState(() {});
@@ -1902,20 +1948,11 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                     icon: Icons.call_end_rounded,
                     tooltip: 'Rời phòng Live',
                     bgColor: const Color(0xFFEA4335),
-                    onTap: () async {
-                      _isDisposed = true;
-                      _transferHostIfNeeded();
-                      try {
-                        await _directoryChannel?.untrack();
-                      } catch (_) {}
-                      try {
-                        await _signalChannel?.untrack();
-                      } catch (_) {}
-                      // Đợi ngắn để gói tin host_transfer & untrack kịp gửi trước khi đóng channel
-                      await Future.delayed(const Duration(milliseconds: 150));
-                      if (context.mounted) {
-                        Navigator.pop(context);
-                      }
+                    onTap: () {
+                      if (_hasLeft) return;
+                      // Báo rời phòng chạy ngầm, đóng màn hình ngay
+                      unawaited(_leaveRoom());
+                      Navigator.pop(context);
                     },
                   ),
                 ],
