@@ -47,19 +47,17 @@ class LiveDirectoryService {
           callback: (_) => _discovers.add(null),
         )
         .subscribe((status, _) {
-      _isReady = status == RealtimeSubscribeStatus.subscribed;
-      if (_isReady) _ready.add(null);
-    });
+          _isReady = status == RealtimeSubscribeStatus.subscribed;
+          if (_isReady) _ready.add(null);
+        });
   }
 
   void sendPing(Map<String, dynamic> data) => _send('room_ping', data);
 
   void sendLeave(String peerId) => _send('room_leave', {'peerId': peerId});
 
-  void discover() => _send(
-        'room_discover',
-        {'ts': DateTime.now().millisecondsSinceEpoch},
-      );
+  void discover() =>
+      _send('room_discover', {'ts': DateTime.now().millisecondsSinceEpoch});
 
   void _send(String event, Map<String, dynamic> data) {
     if (!_isReady) return;

@@ -211,9 +211,9 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Không thể bắt đầu thu âm: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Không thể bắt đầu thu âm: $e')));
     }
   }
 
@@ -262,7 +262,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
 
       final file = await BackendService.uploadFile(
         bytes: bytes,
-        filename: 'question_voice_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        filename:
+            'question_voice_${DateTime.now().millisecondsSinceEpoch}.$ext',
         mimeType: mimeType,
       );
       final url = _extractUploadedUrl(file);
@@ -303,9 +304,9 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
     }
 
     if (_selectedSubjectId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng chọn môn học')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Vui lòng chọn môn học')));
       return;
     }
 
@@ -535,10 +536,7 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Radio<int>(
-                    value: index,
-                    activeColor: AppTheme.success,
-                  ),
+                  Radio<int>(value: index, activeColor: AppTheme.success),
                   CircleAvatar(
                     radius: 15,
                     backgroundColor: isCorrect
@@ -699,16 +697,15 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.audio_file_outlined),
-                  label: Text(
-                    _uploadingAudio ? 'Đang tải...' : 'Chọn file',
-                  ),
+                  label: Text(_uploadingAudio ? 'Đang tải...' : 'Chọn file'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed:
-                      _uploadingAudio || _saving ? null : _startRecording,
+                  onPressed: _uploadingAudio || _saving
+                      ? null
+                      : _startRecording,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
@@ -850,8 +847,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                                   controller: _pointController,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
+                                        decimal: true,
+                                      ),
                                   inputFormatters: [
                                     FilteringTextInputFormatter.allow(
                                       RegExp(r'[0-9.]'),
@@ -918,8 +915,8 @@ class _AdminQuestionFormScreenState extends State<AdminQuestionFormScreen> {
                         child: ElevatedButton.icon(
                           onPressed:
                               _saving || _uploadingImage || _uploadingAudio
-                                  ? null
-                                  : _saveQuestion,
+                              ? null
+                              : _saveQuestion,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.primary,
                             foregroundColor: Colors.white,

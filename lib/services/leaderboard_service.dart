@@ -8,10 +8,7 @@ class LeaderboardEntry {
   final int rank;
   final UserModel user;
 
-  const LeaderboardEntry({
-    required this.rank,
-    required this.user,
-  });
+  const LeaderboardEntry({required this.rank, required this.user});
 }
 
 /// Service quản lý Bảng xếp hạng và Thứ hạng của người dùng.
@@ -20,18 +17,25 @@ class LeaderboardService {
   static String? get _currentUserId => FirebaseAuth.instance.currentUser?.uid;
 
   /// Lấy danh sách bảng xếp hạng toàn cầu
-  static Future<List<LeaderboardEntry>> getGlobalLeaderboard({int limit = 50}) async {
+  static Future<List<LeaderboardEntry>> getGlobalLeaderboard({
+    int limit = 50,
+  }) async {
     try {
       final response = await _supabase
           .from('nguoi_dung')
-          .select('id, email, ho_ten, anh_dai_dien_url, vai_tro, diem_kinh_nghiem, tong_diem, trang_thai, ngay_tao')
+          .select(
+            'id, email, ho_ten, anh_dai_dien_url, vai_tro, diem_kinh_nghiem, tong_diem, trang_thai, ngay_tao',
+          )
           .eq('trang_thai', true)
           .order('tong_diem', ascending: false)
           .order('diem_kinh_nghiem', ascending: false)
           .limit(limit);
 
       final users = (response as List)
-          .map((item) => UserModel.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                UserModel.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
 
       return List.generate(
@@ -59,7 +63,9 @@ class LeaderboardService {
           .maybeSingle();
 
       if (userResponse == null) return null;
-      final currentUser = UserModel.fromJson(Map<String, dynamic>.from(userResponse));
+      final currentUser = UserModel.fromJson(
+        Map<String, dynamic>.from(userResponse),
+      );
 
       // 2. Đếm số người có điểm cao hơn để xác định hạng
       final higherCount = await _supabase
@@ -68,10 +74,7 @@ class LeaderboardService {
           .eq('trang_thai', true)
           .gt('tong_diem', currentUser.tongDiem);
 
-      return LeaderboardEntry(
-        rank: higherCount + 1,
-        user: currentUser,
-      );
+      return LeaderboardEntry(rank: higherCount + 1, user: currentUser);
     } catch (e) {
       return null;
     }

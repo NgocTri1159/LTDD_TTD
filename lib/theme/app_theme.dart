@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 /// Design System chính thức của QuizMaster.
@@ -89,17 +88,21 @@ class AppTheme {
   static const double radiusLarge = 22;
   static const double radiusXLarge = 28;
 
-  static final BorderRadius borderRadiusSmall =
-      BorderRadius.circular(radiusSmall);
+  static final BorderRadius borderRadiusSmall = BorderRadius.circular(
+    radiusSmall,
+  );
 
-  static final BorderRadius borderRadiusMedium =
-      BorderRadius.circular(radiusMedium);
+  static final BorderRadius borderRadiusMedium = BorderRadius.circular(
+    radiusMedium,
+  );
 
-  static final BorderRadius borderRadiusLarge =
-      BorderRadius.circular(radiusLarge);
+  static final BorderRadius borderRadiusLarge = BorderRadius.circular(
+    radiusLarge,
+  );
 
-  static final BorderRadius borderRadiusXLarge =
-      BorderRadius.circular(radiusXLarge);
+  static final BorderRadius borderRadiusXLarge = BorderRadius.circular(
+    radiusXLarge,
+  );
 
   // ===========================================================================
   // SHADOWS
@@ -293,13 +296,8 @@ class AppTheme {
           backgroundColor: primary,
           foregroundColor: textWhite,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 16,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: borderRadiusMedium,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: borderRadiusMedium),
           textStyle: button,
         ),
       ),
@@ -308,13 +306,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
           side: const BorderSide(color: primary, width: 1.5),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 16,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: borderRadiusMedium,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: borderRadiusMedium),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 16,
@@ -367,9 +360,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         elevation: 10,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadiusLarge,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: borderRadiusLarge),
         titleTextStyle: titleLarge,
         contentTextStyle: bodyMedium,
       ),
@@ -389,9 +380,7 @@ class AppTheme {
         backgroundColor: textPrimary,
         contentTextStyle: bodyMedium.copyWith(color: textWhite),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadiusSmall,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: borderRadiusSmall),
       ),
 
       navigationBarTheme: NavigationBarThemeData(

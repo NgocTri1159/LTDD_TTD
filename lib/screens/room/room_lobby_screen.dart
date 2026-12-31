@@ -18,10 +18,7 @@ import '../quiz/quiz_taking_screen.dart';
 class RoomLobbyScreen extends StatefulWidget {
   final core.Map<String, dynamic> roomData;
 
-  const RoomLobbyScreen({
-    super.key,
-    required this.roomData,
-  });
+  const RoomLobbyScreen({super.key, required this.roomData});
 
   @override
   State<RoomLobbyScreen> createState() => _RoomLobbyScreenState();
@@ -108,8 +105,8 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     if (_currentUid.isEmpty || _roomId.isEmpty) return;
     try {
       // Đồng bộ ảnh đại diện từ Firebase Auth sang bảng nguoi_dung nếu có
-      final firebasePhoto =
-          (FirebaseAuth.instance.currentUser?.photoURL ?? '').trim();
+      final firebasePhoto = (FirebaseAuth.instance.currentUser?.photoURL ?? '')
+          .trim();
       if (firebasePhoto.isNotEmpty) {
         try {
           await _supabase
@@ -121,14 +118,11 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
         }
       }
 
-      await _supabase.from('thanh_vien_phong').upsert(
-        {
-          'phong_id': _roomId,
-          'nguoi_dung_id': _currentUid,
-          'san_sang': _isHost,
-        },
-        onConflict: 'phong_id,nguoi_dung_id',
-      );
+      await _supabase.from('thanh_vien_phong').upsert({
+        'phong_id': _roomId,
+        'nguoi_dung_id': _currentUid,
+        'san_sang': _isHost,
+      }, onConflict: 'phong_id,nguoi_dung_id');
     } catch (e) {
       debugPrint('ENSURE PARTICIPANT ERROR: $e');
       if (mounted) {
@@ -165,8 +159,9 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
           .eq('phong_id', _roomId)
           .order('ngay_tham_gia', ascending: true);
 
-      final list =
-          core.List<core.Map<String, dynamic>>.from(membersRes as core.List);
+      final list = core.List<core.Map<String, dynamic>>.from(
+        membersRes as core.List,
+      );
 
       list.sort((a, b) {
         final aHost = a['nguoi_dung_id']?.toString() == _room['chu_phong_id'];
@@ -274,7 +269,8 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     try {
       await _supabase
           .from('phong_thi')
-          .update({'trang_thai': 'dang_thi'}).eq('id', _roomId);
+          .update({'trang_thai': 'dang_thi'})
+          .eq('id', _roomId);
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -317,8 +313,10 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
           ? core.Map<String, dynamic>.from(_room['che_do_choi'] as core.Map)
           : <String, dynamic>{};
       final modeCode = (modeObj['ma_che_do'] ?? '').toString().trim();
-      final modeNameLower =
-          (modeObj['ten_che_do'] ?? _modeName).toString().trim().toLowerCase();
+      final modeNameLower = (modeObj['ten_che_do'] ?? _modeName)
+          .toString()
+          .trim()
+          .toLowerCase();
 
       GameModeType? specialModeType;
       if (modeCode.isNotEmpty) {
@@ -382,6 +380,16 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
               quizId: examModel.id,
               quizTitle: examModel.tieuDe,
               subjectName: examModel.tenMonHoc,
+              roomId: _roomId,
+              roomTitle: 'Phòng #$_roomCode',
+              // Cùng thứ tự trên mọi máy, dùng để chia đội
+              roomPlayers: [
+                for (final p in _participants)
+                  {
+                    'uid': p['nguoi_dung_id']?.toString() ?? '',
+                    'name': _formatPlayerName(p),
+                  },
+              ],
             ),
           ),
         );
@@ -498,8 +506,9 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final statusText =
-        _room['trang_thai'] == 'dang_thi' ? 'Đang thi...' : 'Đang chờ...';
+    final statusText = _room['trang_thai'] == 'dang_thi'
+        ? 'Đang thi...'
+        : 'Đang chờ...';
     final emptySlots = (_maxPlayers - _participants.length).clamp(0, 3);
 
     return PopScope(
@@ -546,6 +555,7 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
                       roomCode: _roomCode,
                       roomTitle: 'Live Phòng #$_roomCode',
                       isHost: _isHost,
+                      listed: false,
                     ),
                   ),
                 );
@@ -683,11 +693,7 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.sports_esports_rounded,
-            color: darkText,
-            size: 32,
-          ),
+          const Icon(Icons.sports_esports_rounded, color: darkText, size: 32),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -774,14 +780,15 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     String avatarUrl = '';
 
     if (userObj is core.Map) {
-      avatarUrl = (userObj['anh_dai_dien_url'] ??
-              userObj['anh_dai_dien'] ??
-              userObj['avatar_url'] ??
-              userObj['photo_url'] ??
-              userObj['hinh_anh'] ??
-              '')
-          .toString()
-          .trim();
+      avatarUrl =
+          (userObj['anh_dai_dien_url'] ??
+                  userObj['anh_dai_dien'] ??
+                  userObj['avatar_url'] ??
+                  userObj['photo_url'] ??
+                  userObj['hinh_anh'] ??
+                  '')
+              .toString()
+              .trim();
     }
 
     // Fallback lấy trực tiếp từ FirebaseAuth nếu là chính mình

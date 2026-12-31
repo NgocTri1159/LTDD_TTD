@@ -23,28 +23,30 @@ class ChatService {
     final friend = friendEmail.trim().toLowerCase();
     if (me.isEmpty || friend.isEmpty) return [];
 
-    // Dùng bộ lọc đơn giản tương thích PostgREST với email có chứa '@' và '.'
-    // rồi lọc chính xác cặp (me, friend) ở phía client.
+    // Lọc đúng cặp người chat ngay trên database (email được lưu chữ thường),
+    // lấy các tin mới nhất rồi đảo lại theo thứ tự thời gian.
     final res = await _supabase
         .from(friendMessagesTable)
         .select()
-        .or('nguoi_gui_email.ilike.$me,nguoi_nhan_email.ilike.$me')
-        .order('ngay_tao', ascending: true)
-        .limit(limit * 3);
+        .inFilter('nguoi_gui_email', [me, friend])
+        .inFilter('nguoi_nhan_email', [me, friend])
+        .order('ngay_tao', ascending: false)
+        .limit(limit);
 
     final all = List<Map<String, dynamic>>.from(res as List);
-    final filtered = all.where((m) {
-      final sender =
-          (m['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
-      final receiver =
-          (m['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase();
+    final filtered = all.reversed.where((m) {
+      final sender = (m['nguoi_gui_email'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      final receiver = (m['nguoi_nhan_email'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
       return (sender == me && receiver == friend) ||
           (sender == friend && receiver == me);
     }).toList();
 
-    if (filtered.length > limit) {
-      return filtered.sublist(filtered.length - limit);
-    }
     return filtered;
   }
 
@@ -107,8 +109,10 @@ class ChatService {
       final counts = <String, int>{};
       for (final raw in (res as List)) {
         if (raw is Map) {
-          final sender =
-              (raw['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+          final sender = (raw['nguoi_gui_email'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
           if (sender.isNotEmpty) {
             counts[sender] = (counts[sender] ?? 0) + 1;
           }
@@ -144,8 +148,10 @@ class ChatService {
                 .toString()
                 .trim()
                 .toLowerCase();
-            final sender =
-                (record['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+            final sender = (record['nguoi_gui_email'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase();
             if (receiver.isEmpty && sender.isEmpty) {
               onChanged();
               return;
@@ -177,14 +183,17 @@ class ChatService {
           table: friendMessagesTable,
           callback: (payload) {
             final record = Map<String, dynamic>.from(payload.newRecord);
-            final sender =
-                (record['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+            final sender = (record['nguoi_gui_email'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase();
             final receiver = (record['nguoi_nhan_email'] ?? '')
                 .toString()
                 .trim()
                 .toLowerCase();
 
-            final matchesPair = (sender == me && receiver == friend) ||
+            final matchesPair =
+                (sender == me && receiver == friend) ||
                 (sender == friend && receiver == me);
             if (matchesPair) {
               onNewMessage(record);
@@ -209,10 +218,10 @@ class ChatService {
         .from(roomMessagesTable)
         .select()
         .eq('phong_id', rid)
-        .order('ngay_tao', ascending: true)
+        .order('ngay_tao', ascending: false)
         .limit(limit);
 
-    return List<Map<String, dynamic>>.from(res as List);
+    return List<Map<String, dynamic>>.from(res as List).reversed.toList();
   }
 
   static Future<Map<String, dynamic>> sendRoomMessage({
@@ -230,8 +239,8 @@ class ChatService {
       throw Exception('Nội dung tin nhắn không được để trống.');
     }
 
-    final fallbackName = (user.displayName != null &&
-            user.displayName!.trim().isNotEmpty)
+    final fallbackName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
         ? user.displayName!.trim()
         : ((user.email ?? 'Player').split('@').first);
 

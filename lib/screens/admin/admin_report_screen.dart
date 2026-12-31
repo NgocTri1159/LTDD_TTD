@@ -91,12 +91,15 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         final bg = isDark ? AppTheme.darkSurface : Colors.white;
-        final textPrimary =
-            isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-        final textSub =
-            isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
-        final fieldBg =
-            isDark ? const Color(0xFF1F2230) : const Color(0xFFF6F7FC);
+        final textPrimary = isDark
+            ? AppTheme.darkTextPrimary
+            : const Color(0xFF1E1E2C);
+        final textSub = isDark
+            ? AppTheme.darkTextSecondary
+            : const Color(0xFF6B708D);
+        final fieldBg = isDark
+            ? const Color(0xFF1F2230)
+            : const Color(0xFFF6F7FC);
 
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -107,8 +110,9 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   color: bg,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
                 child: SafeArea(
@@ -194,30 +198,33 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children: const [
-                            ('cho_xu_ly', 'Chờ xử lý'),
-                            ('dang_xu_ly', 'Đang xử lý'),
-                            ('da_xu_ly', 'Đã xử lý'),
-                            ('tu_choi', 'Từ chối'),
-                          ].map((entry) {
-                            final selected = selectedStatus == entry.$1;
-                            final color = _statusColor(entry.$1);
-                            return ChoiceChip(
-                              selected: selected,
-                              onSelected: (_) => setSheetState(
-                                () => selectedStatus = entry.$1,
-                              ),
-                              label: Text(entry.$2),
-                              selectedColor: color,
-                              backgroundColor: fieldBg,
-                              labelStyle: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: selected ? Colors.white : textPrimary,
-                              ),
-                              side: BorderSide.none,
-                            );
-                          }).toList(),
+                          children:
+                              const [
+                                ('cho_xu_ly', 'Chờ xử lý'),
+                                ('dang_xu_ly', 'Đang xử lý'),
+                                ('da_xu_ly', 'Đã xử lý'),
+                                ('tu_choi', 'Từ chối'),
+                              ].map((entry) {
+                                final selected = selectedStatus == entry.$1;
+                                final color = _statusColor(entry.$1);
+                                return ChoiceChip(
+                                  selected: selected,
+                                  onSelected: (_) => setSheetState(
+                                    () => selectedStatus = entry.$1,
+                                  ),
+                                  label: Text(entry.$2),
+                                  selectedColor: color,
+                                  backgroundColor: fieldBg,
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? Colors.white
+                                        : textPrimary,
+                                  ),
+                                  side: BorderSide.none,
+                                );
+                              }).toList(),
                         ),
                         const SizedBox(height: 14),
                         TextField(
@@ -243,11 +250,11 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                                 : () async {
                                     setSheetState(() => isSaving = true);
                                     final trimmedReply = replyCtrl.text.trim();
-                                    final oldReply =
-                                        (report.phanHoiAdmin ?? '').trim();
+                                    final oldReply = (report.phanHoiAdmin ?? '')
+                                        .trim();
                                     final hasChanged =
                                         selectedStatus != report.trangThai ||
-                                            trimmedReply != oldReply;
+                                        trimmedReply != oldReply;
 
                                     await ReportService.updateReport(
                                       id: report.id,
@@ -259,8 +266,7 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                                         report.nguoiGuiEmail
                                             .trim()
                                             .isNotEmpty) {
-                                      await NotificationService
-                                          .sendReportStatusUpdated(
+                                      await NotificationService.sendReportStatusUpdated(
                                         receiverEmail: report.nguoiGuiEmail,
                                         reportTitle: report.tieuDe,
                                         status: selectedStatus,
@@ -305,7 +311,9 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đã cập nhật báo cáo và gửi thông báo cho người dùng.'),
+            content: Text(
+              'Đã cập nhật báo cáo và gửi thông báo cho người dùng.',
+            ),
             backgroundColor: Color(0xFF16A34A),
             behavior: SnackBarBehavior.floating,
           ),
@@ -319,11 +327,16 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
-    final textPrimary = isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final textSub = isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
     final topPadding = MediaQuery.of(context).padding.top;
-    final pendingCount =
-        _reports.where((r) => r.trangThai == 'cho_xu_ly').length;
+    final pendingCount = _reports
+        .where((r) => r.trangThai == 'cho_xu_ly')
+        .length;
     final items = _filtered;
 
     final filters = [
@@ -371,10 +384,7 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                       ),
                       Text(
                         'Tiếp nhận và xử lý phản hồi từ người dùng',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12.5,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 12.5),
                       ),
                     ],
                   ),
@@ -410,9 +420,7 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                     side: BorderSide(
                       color: selected
                           ? primaryPurple
-                          : (isDark
-                              ? Colors.white12
-                              : const Color(0xFFE4E7F5)),
+                          : (isDark ? Colors.white12 : const Color(0xFFE4E7F5)),
                     ),
                   ),
                 );
@@ -426,156 +434,145 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                size: 42,
-                                color: Color(0xFFD97706),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: textPrimary),
-                              ),
-                              const SizedBox(height: 14),
-                              ElevatedButton(
-                                onPressed: _loadReports,
-                                child: const Text('Thử lại'),
-                              ),
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            size: 42,
+                            color: Color(0xFFD97706),
                           ),
-                        ),
-                      )
-                    : items.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Chưa có báo cáo nào trong mục này.',
-                              style: TextStyle(color: textSub, fontSize: 14),
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _loadReports,
-                            child: ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                8,
-                                16,
-                                24,
+                          const SizedBox(height: 10),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: textPrimary),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton(
+                            onPressed: _loadReports,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : items.isEmpty
+                ? Center(
+                    child: Text(
+                      'Chưa có báo cáo nào trong mục này.',
+                      style: TextStyle(color: textSub, fontSize: 14),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadReports,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, idx) {
+                        final r = items[idx];
+                        final statusColor = _statusColor(r.trangThai);
+                        return InkWell(
+                          onTap: () => _openReportDetail(r),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white12
+                                    : const Color(0xFFE4E7F5),
                               ),
-                              itemCount: items.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 10),
-                              itemBuilder: (_, idx) {
-                                final r = items[idx];
-                                final statusColor = _statusColor(r.trangThai);
-                                return InkWell(
-                                  onTap: () => _openReportDetail(r),
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: cardBg,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? Colors.white12
-                                            : const Color(0xFFE4E7F5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        r.statusLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: statusColor,
+                                        ),
                                       ),
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 3,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: statusColor.withValues(
-                                                  alpha: 0.14,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                r.statusLabel,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: statusColor,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              r.categoryLabel,
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: textSub,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            Text(
-                                              _formatDate(r.ngayTao),
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: textSub,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          r.tieuDe,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            color: textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          r.noiDung,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: textSub,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          'Từ: ${r.nguoiGuiTen} (${r.nguoiGuiEmail})',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: primaryPurple.withValues(
-                                              alpha: 0.9,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      r.categoryLabel,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: textSub,
+                                      ),
                                     ),
+                                    const Spacer(),
+                                    Text(
+                                      _formatDate(r.ngayTao),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: textSub,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  r.tieuDe,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: textPrimary,
                                   ),
-                                );
-                              },
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  r.noiDung,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: textSub,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Từ: ${r.nguoiGuiTen} (${r.nguoiGuiEmail})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: primaryPurple.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),

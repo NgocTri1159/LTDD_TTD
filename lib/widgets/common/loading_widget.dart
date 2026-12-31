@@ -49,10 +49,7 @@ class LoadingWidget extends StatelessWidget {
     );
 
     if (isFullScreen) {
-      return Scaffold(
-        backgroundColor: AppTheme.background,
-        body: content,
-      );
+      return Scaffold(backgroundColor: AppTheme.background, body: content);
     }
 
     return content;

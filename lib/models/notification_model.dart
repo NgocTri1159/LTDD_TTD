@@ -47,9 +47,7 @@ class NotificationModel {
     };
   }
 
-  NotificationModel copyWith({
-    bool? daDoc,
-  }) {
+  NotificationModel copyWith({bool? daDoc}) {
     return NotificationModel(
       id: id,
       nguoiDungId: nguoiDungId,

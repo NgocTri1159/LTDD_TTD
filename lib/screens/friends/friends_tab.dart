@@ -97,8 +97,9 @@ class _FriendsTabState extends State<FriendsTab>
     messenger.showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -134,7 +135,9 @@ class _FriendsTabState extends State<FriendsTab>
       final rows = await _supabase
           .from('ket_ban')
           .select()
-          .or('nguoi_gui_email.ilike.$_myEmail,nguoi_nhan_email.ilike.$_myEmail')
+          .or(
+            'nguoi_gui_email.ilike.$_myEmail,nguoi_nhan_email.ilike.$_myEmail',
+          )
           .order('ngay_tao', ascending: false);
 
       final relList = core.List<core.Map<String, dynamic>>.from(rows);
@@ -142,8 +145,12 @@ class _FriendsTabState extends State<FriendsTab>
       // Gom tất cả email liên quan để tải hồ sơ (tên, avatar, hạng)
       final emails = <String>{_myEmail};
       for (final r in relList) {
-        emails.add((r['nguoi_gui_email'] ?? '').toString().trim().toLowerCase());
-        emails.add((r['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase());
+        emails.add(
+          (r['nguoi_gui_email'] ?? '').toString().trim().toLowerCase(),
+        );
+        emails.add(
+          (r['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase(),
+        );
       }
       emails.removeWhere((e) => e.isEmpty);
 
@@ -180,8 +187,10 @@ class _FriendsTabState extends State<FriendsTab>
   // Danh sách lời mời gửi đến mình đang chờ duyệt
   core.List<core.Map<String, dynamic>> get _incomingRequests =>
       _relations.where((r) {
-        final receiver =
-            (r['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase();
+        final receiver = (r['nguoi_nhan_email'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         return r['trang_thai'] == 'pending' && receiver == _myEmail;
       }).toList();
 
@@ -215,8 +224,10 @@ class _FriendsTabState extends State<FriendsTab>
           .limit(20);
 
       final filtered = core.List<core.Map<String, dynamic>>.from(data)
-          .where((u) =>
-              (u['email'] ?? '').toString().trim().toLowerCase() != _myEmail)
+          .where(
+            (u) =>
+                (u['email'] ?? '').toString().trim().toLowerCase() != _myEmail,
+          )
           .toList();
 
       if (!mounted) return;
@@ -254,13 +265,16 @@ class _FriendsTabState extends State<FriendsTab>
   }
 
   Future<void> _acceptFriendRequest(core.Map<String, dynamic> relation) async {
-    final senderEmail =
-        (relation['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+    final senderEmail = (relation['nguoi_gui_email'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
 
     try {
       await _supabase
           .from('ket_ban')
-          .update({'trang_thai': 'accepted'}).eq('id', relation['id']);
+          .update({'trang_thai': 'accepted'})
+          .eq('id', relation['id']);
 
       // Báo lại cho người gửi biết lời mời đã được chấp nhận
       await NotificationService.sendFriendAccepted(
@@ -507,16 +521,20 @@ class _FriendsTabState extends State<FriendsTab>
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final rel = friends[index];
-          final sender =
-              (rel['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
-          final receiver =
-              (rel['nguoi_nhan_email'] ?? '').toString().trim().toLowerCase();
+          final sender = (rel['nguoi_gui_email'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final receiver = (rel['nguoi_nhan_email'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
           final friendEmail = sender == _myEmail ? receiver : sender;
           final profile = _userProfiles[friendEmail];
           final displayName =
               (profile?['ten_hien_thi'] ?? '').toString().trim().isNotEmpty
-                  ? profile!['ten_hien_thi'].toString().trim()
-                  : friendEmail.split('@').first;
+              ? profile!['ten_hien_thi'].toString().trim()
+              : friendEmail.split('@').first;
           final avatarUrl = (profile?['anh_dai_dien'] ?? '').toString().trim();
           final rank = (profile?['hang'] ?? 'ĐỒNG').toString().toUpperCase();
           final unreadCount = _unreadByFriend[friendEmail] ?? 0;
@@ -648,48 +666,55 @@ class _FriendsTabState extends State<FriendsTab>
       color: primaryPurple,
       onRefresh: () => _loadFriendData(),
       child: ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      itemCount: requests.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final rel = requests[index];
-        final senderEmail =
-            (rel['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
-        final profile = _userProfiles[senderEmail];
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        itemCount: requests.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final rel = requests[index];
+          final senderEmail = (rel['nguoi_gui_email'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final profile = _userProfiles[senderEmail];
 
-        return _buildUserCard(
-          email: senderEmail,
-          profile: profile,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Từ chối',
-                onPressed: () =>
-                    _removeRelation(rel['id'], 'Đã từ chối lời mời.'),
-                icon: const Icon(Icons.close_rounded, color: Colors.grey),
-              ),
-              ElevatedButton(
-                onPressed: () => _acceptFriendRequest(rel),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryPurple,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+          return _buildUserCard(
+            email: senderEmail,
+            profile: profile,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Từ chối',
+                  onPressed: () =>
+                      _removeRelation(rel['id'], 'Đã từ chối lời mời.'),
+                  icon: const Icon(Icons.close_rounded, color: Colors.grey),
+                ),
+                ElevatedButton(
+                  onPressed: () => _acceptFriendRequest(rel),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryPurple,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Chấp nhận',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                child: const Text(
-                  'Chấp nhận',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -704,7 +729,10 @@ class _FriendsTabState extends State<FriendsTab>
             onChanged: _searchUsers,
             decoration: InputDecoration(
               hintText: 'Nhập tên hiển thị hoặc email người chơi...',
-              prefixIcon: const Icon(Icons.search_rounded, color: primaryPurple),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: primaryPurple,
+              ),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear_rounded, size: 20),
@@ -734,103 +762,116 @@ class _FriendsTabState extends State<FriendsTab>
                   child: CircularProgressIndicator(color: primaryPurple),
                 )
               : _searchResults.isEmpty
-                  ? Center(
-                      child: Text(
-                        _searchController.text.trim().isEmpty
-                            ? 'Nhập tên hoặc email để tìm bạn bè'
-                            : 'Không tìm thấy người chơi phù hợp',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                      itemCount: _searchResults.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final user = _searchResults[index];
-                        final email =
-                            (user['email'] ?? '').toString().trim().toLowerCase();
-                        final name = (user['ten_hien_thi'] ?? email.split('@').first)
+              ? Center(
+                  child: Text(
+                    _searchController.text.trim().isEmpty
+                        ? 'Nhập tên hoặc email để tìm bạn bè'
+                        : 'Không tìm thấy người chơi phù hợp',
+                    style: const TextStyle(color: Colors.grey),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  itemCount: _searchResults.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final user = _searchResults[index];
+                    final email = (user['email'] ?? '')
+                        .toString()
+                        .trim()
+                        .toLowerCase();
+                    final name =
+                        (user['ten_hien_thi'] ?? email.split('@').first)
                             .toString();
-                        final relation = _getRelationWith(email);
+                    final relation = _getRelationWith(email);
 
-                        Widget actionWidget;
-                        if (relation == null) {
-                          actionWidget = ElevatedButton.icon(
-                            onPressed: () => _sendFriendRequest(email, name),
-                            icon: const Icon(Icons.person_add_alt_1_rounded,
-                                size: 16),
-                            label: const Text('Kết bạn'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryPurple,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                    Widget actionWidget;
+                    if (relation == null) {
+                      actionWidget = ElevatedButton.icon(
+                        onPressed: () => _sendFriendRequest(email, name),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Kết bạn'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryPurple,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      );
+                    } else if (relation['trang_thai'] == 'accepted') {
+                      actionWidget = Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cardLavender,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Bạn bè',
+                          style: TextStyle(
+                            color: primaryPurple,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      );
+                    } else {
+                      final isSentByMe =
+                          (relation['nguoi_gui_email'] ?? '')
+                              .toString()
+                              .trim()
+                              .toLowerCase() ==
+                          _myEmail;
+                      actionWidget = isSentByMe
+                          ? OutlinedButton(
+                              onPressed: () => _removeRelation(
+                                relation['id'],
+                                'Đã hủy lời mời kết bạn.',
                               ),
-                            ),
-                          );
-                        } else if (relation['trang_thai'] == 'accepted') {
-                          actionWidget = Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: cardLavender,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text(
-                              'Bạn bè',
-                              style: TextStyle(
-                                color: primaryPurple,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12.5,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.grey.shade700,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
-                            ),
-                          );
-                        } else {
-                          final isSentByMe = (relation['nguoi_gui_email'] ?? '')
-                                  .toString()
-                                  .trim()
-                                  .toLowerCase() ==
-                              _myEmail;
-                          actionWidget = isSentByMe
-                              ? OutlinedButton(
-                                  onPressed: () => _removeRelation(
-                                    relation['id'],
-                                    'Đã hủy lời mời kết bạn.',
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.grey.shade700,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: const Text('Đã gửi',
-                                      style: TextStyle(fontSize: 12.5)),
-                                )
-                              : ElevatedButton(
-                                  onPressed: () =>
-                                      _acceptFriendRequest(relation),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2E7D32),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: const Text('Chấp nhận',
-                                      style: TextStyle(fontSize: 12.5)),
-                                );
-                        }
+                              child: const Text(
+                                'Đã gửi',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                            )
+                          : ElevatedButton(
+                              onPressed: () => _acceptFriendRequest(relation),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2E7D32),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Text(
+                                'Chấp nhận',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                            );
+                    }
 
-                        return _buildUserCard(
-                          email: email,
-                          profile: user,
-                          trailing: actionWidget,
-                        );
-                      },
-                    ),
+                    return _buildUserCard(
+                      email: email,
+                      profile: user,
+                      trailing: actionWidget,
+                    );
+                  },
+                ),
         ),
       ],
     );

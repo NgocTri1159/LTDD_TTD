@@ -84,7 +84,10 @@ class RoleService {
         throw AccountProfileNotFoundException();
       }
 
-      final statusStr = (row['trang_thai'] ?? '').toString().trim().toLowerCase();
+      final statusStr = (row['trang_thai'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
       final isActive = statusStr == 'active' || row['trang_thai'] == true;
       final isLocked = row['bi_khoa'] == true;
 

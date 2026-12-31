@@ -11,10 +11,7 @@ class LiveQuizSelection {
   final ExamModel exam;
   final GameModeConfig mode;
 
-  const LiveQuizSelection({
-    required this.exam,
-    required this.mode,
-  });
+  const LiveQuizSelection({required this.exam, required this.mode});
 }
 
 /// Dữ liệu điểm và tiến độ chơi Quiz của một thành viên trong phòng Live.
@@ -233,10 +230,12 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                   itemCount: kLiveSupportedModes.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (_, idx) {
-                    final mode = GameModeConfig.fromType(kLiveSupportedModes[idx]);
+                    final mode = GameModeConfig.fromType(
+                      kLiveSupportedModes[idx],
+                    );
                     final isSelected = mode.type == _selectedModeType;
-                    final timeText = mode.hasTimeLimit &&
-                            mode.defaultSecondsPerQuestion > 0
+                    final timeText =
+                        mode.hasTimeLimit && mode.defaultSecondsPerQuestion > 0
                         ? '${mode.defaultSecondsPerQuestion}s/câu'
                         : 'Tự do';
 
@@ -391,140 +390,125 @@ class _LiveQuizPickerSheetState extends State<LiveQuizPickerSheet> {
                         ),
                       )
                     : _error != null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.redAccent),
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _loadExams,
+                                child: const Text('Thử lại'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Chưa có bộ đề nào phù hợp.',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, idx) {
+                          final exam = items[idx];
+                          return InkWell(
+                            onTap: () => widget.onSelect(
+                              LiveQuizSelection(exam: exam, mode: selectedMode),
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF24262D),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                ),
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    _error!,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.redAccent,
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: selectedMode.color.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      selectedMode.icon,
+                                      color: selectedMode.color,
+                                      size: 22,
                                     ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  ElevatedButton(
-                                    onPressed: _loadExams,
-                                    child: const Text('Thử lại'),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          exam.tieuDe,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${exam.tenMonHoc ?? 'Chung'} • ${exam.soLuongCauHoi ?? 0} câu • ${exam.mucDoDisplay}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white60,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selectedMode.color,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Text(
+                                      'Bắt đầu',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          )
-                        : items.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'Chưa có bộ đề nào phù hợp.',
-                                  style: TextStyle(color: Colors.white54),
-                                ),
-                              )
-                            : ListView.separated(
-                                controller: scrollCtrl,
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  0,
-                                  16,
-                                  20,
-                                ),
-                                itemCount: items.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 10),
-                                itemBuilder: (_, idx) {
-                                  final exam = items[idx];
-                                  return InkWell(
-                                    onTap: () => widget.onSelect(
-                                      LiveQuizSelection(
-                                        exam: exam,
-                                        mode: selectedMode,
-                                      ),
-                                    ),
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(14),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF24262D),
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.08),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              color: selectedMode.color
-                                                  .withValues(alpha: 0.18),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: Icon(
-                                              selectedMode.icon,
-                                              color: selectedMode.color,
-                                              size: 22,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  exam.tieuDe,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 14.5,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  '${exam.tenMonHoc ?? 'Chung'} • ${exam.soLuongCauHoi ?? 0} câu • ${exam.mucDoDisplay}',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white60,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 11,
-                                              vertical: 7,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: selectedMode.color,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: const Text(
-                                              'Bắt đầu',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                          );
+                        },
+                      ),
               ),
             ],
           );
@@ -610,9 +594,7 @@ class LiveQuizPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF1C1D22),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: mode.color.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: mode.color.withValues(alpha: 0.45)),
       ),
       child: Column(
         children: [
@@ -784,8 +766,7 @@ class LiveQuizPanel extends StatelessWidget {
                               ? Colors.redAccent
                               : (isMe ? Colors.white : Colors.white70),
                           fontSize: 11,
-                          fontWeight:
-                              isMe ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isMe ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
                     ),
@@ -797,29 +778,27 @@ class LiveQuizPanel extends StatelessWidget {
           // Content
           Expanded(
             child: isLoading
-                ? Center(
-                    child: CircularProgressIndicator(color: mode.color),
-                  )
+                ? Center(child: CircularProgressIndicator(color: mode.color))
                 : questions.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Bộ đề này chưa có câu hỏi.',
-                              style: TextStyle(color: Colors.white70),
-                            ),
-                            if (isHost) ...[
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                onPressed: onPickAnotherExam,
-                                child: const Text('Chọn đề khác'),
-                              ),
-                            ],
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Bộ đề này chưa có câu hỏi.',
+                          style: TextStyle(color: Colors.white70),
                         ),
-                      )
-                    : (isFinished ? _buildLeaderboard() : _buildQuestion()),
+                        if (isHost) ...[
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: onPickAnotherExam,
+                            child: const Text('Chọn đề khác'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : (isFinished ? _buildLeaderboard() : _buildQuestion()),
           ),
         ],
       ),
@@ -985,9 +964,7 @@ class LiveQuizPanel extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: InkWell(
-                onTap: locked
-                    ? null
-                    : () => onSelectAnswer(opt.id, opt.laDung),
+                onTap: locked ? null : () => onSelectAnswer(opt.id, opt.laDung),
                 borderRadius: BorderRadius.circular(12),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
@@ -1064,8 +1041,8 @@ class LiveQuizPanel extends StatelessWidget {
                 isEliminated
                     ? 'Hết mạng — Xem bảng điểm'
                     : (currentIndex + 1 < questions.length
-                        ? 'Câu tiếp theo'
-                        : 'Xem bảng điểm phòng Live'),
+                          ? 'Câu tiếp theo'
+                          : 'Xem bảng điểm phòng Live'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -1182,8 +1159,8 @@ class LiveQuizPanel extends StatelessWidget {
                               entry.eliminated
                                   ? 'Bị loại • ${entry.correct}/${entry.total} đúng'
                                   : (entry.finished
-                                      ? 'Hoàn thành • ${entry.correct}/${entry.total} đúng'
-                                      : 'Đang chơi (${entry.answered}/${entry.total}) • ${entry.correct} đúng'),
+                                        ? 'Hoàn thành • ${entry.correct}/${entry.total} đúng'
+                                        : 'Đang chơi (${entry.answered}/${entry.total}) • ${entry.correct} đúng'),
                               style: TextStyle(
                                 color: entry.eliminated
                                     ? Colors.redAccent

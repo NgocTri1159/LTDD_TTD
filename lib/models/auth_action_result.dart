@@ -4,14 +4,11 @@ class AuthActionResult {
   final bool isSuccess;
   final String message;
 
-  const AuthActionResult({
-    required this.isSuccess,
-    required this.message,
-  });
+  const AuthActionResult({required this.isSuccess, required this.message});
 
   const AuthActionResult.success(String message)
-      : this(isSuccess: true, message: message);
+    : this(isSuccess: true, message: message);
 
   const AuthActionResult.failure(String message)
-      : this(isSuccess: false, message: message);
+    : this(isSuccess: false, message: message);
 }

@@ -1,13 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../theme/app_theme.dart';
 
-enum AppButtonType {
-  primary,
-  secondary,
-  outline,
-  text,
-  danger,
-}
+enum AppButtonType { primary, secondary, outline, text, danger }
 
 /// Nút bấm chuẩn hóa cho QuizMaster.
 /// Tự động xử lý trạng thái Loading, Disabled, Icon, kích thước thích ứng.

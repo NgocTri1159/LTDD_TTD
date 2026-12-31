@@ -20,7 +20,10 @@ class ExamService {
           .order('thu_tu_hien_thi', ascending: true);
 
       return (response as List)
-          .map((item) => SubjectModel.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                SubjectModel.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải danh sách môn học: ${e.message}');

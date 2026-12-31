@@ -44,6 +44,9 @@ class GameModeEngine {
   int opponentScore = 0;
   String? lastRoundDuelNote;
 
+  /// false khi thi trong phòng: không sinh đối thủ hay đồng đội giả
+  final bool simulateOpponents;
+
   // --- 4. Sinh Tồn ---
   int lives = 3;
   final int maxLives = 3;
@@ -64,6 +67,7 @@ class GameModeEngine {
     this.playerName = 'Bạn',
     this.opponentName = 'Đối thủ',
     this.myTeamId = 'team_a',
+    this.simulateOpponents = true,
     List<TeamStanding>? initialTeams,
   }) {
     if (config.type == GameModeType.trieuPhu) {
@@ -82,7 +86,8 @@ class GameModeEngine {
       endReason = 'Không có câu hỏi nào để bắt đầu.';
     }
 
-    teams = initialTeams ??
+    teams =
+        initialTeams ??
         [
           TeamStanding(
             teamId: 'team_a',
@@ -241,7 +246,8 @@ class GameModeEngine {
     if (isGameOver || questions.isEmpty) return false;
 
     final answers = currentQuestion.danhSachDapAn;
-    final isCorrect = selectedIndex != null &&
+    final isCorrect =
+        selectedIndex != null &&
         selectedIndex >= 0 &&
         selectedIndex < answers.length &&
         answers[selectedIndex].laDung;
@@ -253,8 +259,9 @@ class GameModeEngine {
       0.1,
       max(0.1, totalSeconds.toDouble()),
     );
-    final int basePoints =
-        currentQuestion.diem > 0 ? currentQuestion.diem.round() : 100;
+    final int basePoints = currentQuestion.diem > 0
+        ? currentQuestion.diem.round()
+        : 100;
 
     switch (config.type) {
       case GameModeType.chopNhoang:
@@ -279,9 +286,17 @@ class GameModeEngine {
         break;
 
       case GameModeType.dauTruong1vs1:
+        if (!simulateOpponents) {
+          if (isCorrect) {
+            correctCount++;
+            score += 100 + (50 * timeRatio).round();
+          }
+          break;
+        }
         final oppCorrect = opponentIsCorrect ?? (_random.nextDouble() < 0.65);
         final maxOppWindow = max(0.5, totalSeconds - 1.5);
-        final oppElapsed = opponentAnswerTimeSeconds ??
+        final oppElapsed =
+            opponentAnswerTimeSeconds ??
             (1.0 + _random.nextDouble() * maxOppWindow);
 
         if (isCorrect && !oppCorrect) {
@@ -329,6 +344,7 @@ class GameModeEngine {
           correctCount++;
           score += earned;
         }
+        if (!simulateOpponents) break;
         for (final team in teams) {
           if (team.teamId == myTeamId) {
             final teammatesBonus = (_random.nextInt(2) + 1) * 80;

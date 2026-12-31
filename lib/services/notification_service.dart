@@ -82,8 +82,9 @@ class NotificationService {
     required String messagePreview,
   }) async {
     final trimmed = messagePreview.trim();
-    final preview =
-        trimmed.length > 80 ? '${trimmed.substring(0, 80)}...' : trimmed;
+    final preview = trimmed.length > 80
+        ? '${trimmed.substring(0, 80)}...'
+        : trimmed;
     await sendNotification(
       receiverEmail: receiverEmail,
       title: 'Tin nhắn mới từ $senderName',

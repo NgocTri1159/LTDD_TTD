@@ -91,11 +91,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
         );
       }
     }
-    return Icon(
-      Icons.menu_book_rounded,
-      color: color,
-      size: 25,
-    );
+    return Icon(Icons.menu_book_rounded, color: color, size: 25);
   }
 
   List<SubjectModel> _filterSubjects(List<SubjectModel> subjects) {
@@ -433,8 +429,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
           color: const Color(0xFF16A34A),
           isSelected: _statusFilter == 'active',
           onTap: () => setState(
-            () => _statusFilter =
-                _statusFilter == 'active' ? 'all' : 'active',
+            () => _statusFilter = _statusFilter == 'active' ? 'all' : 'active',
           ),
         ),
         const SizedBox(width: 10),
@@ -445,8 +440,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
           color: const Color(0xFFDC2626),
           isSelected: _statusFilter == 'locked',
           onTap: () => setState(
-            () => _statusFilter =
-                _statusFilter == 'locked' ? 'all' : 'locked',
+            () => _statusFilter = _statusFilter == 'locked' ? 'all' : 'locked',
           ),
         ),
       ],
@@ -478,9 +472,7 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
         borderRadius: BorderRadius.circular(18),
         child: Container(
           decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: color, width: 5),
-            ),
+            border: Border(left: BorderSide(color: color, width: 5)),
           ),
           padding: const EdgeInsets.all(15),
           child: Column(
@@ -805,8 +797,9 @@ class _AdminSubjectScreenState extends State<AdminSubjectScreen> {
                                         backgroundColor: primaryPurple,
                                         foregroundColor: Colors.white,
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                       ),
                                       onPressed: _hasActiveFilters

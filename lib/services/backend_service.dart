@@ -146,8 +146,7 @@ class BackendService {
     core.String path, {
     core.Object? body,
     core.Map<core.String, core.String>? extraHeaders,
-  }) =>
-      _authorizedRequest('PUT', path, body: body, extraHeaders: extraHeaders);
+  }) => _authorizedRequest('PUT', path, body: body, extraHeaders: extraHeaders);
 
   static core.Future<http.Response> patch(
     core.String path, {
@@ -160,8 +159,12 @@ class BackendService {
     core.String path, {
     core.Object? body,
     core.Map<core.String, core.String>? extraHeaders,
-  }) =>
-      _authorizedRequest('DELETE', path, body: body, extraHeaders: extraHeaders);
+  }) => _authorizedRequest(
+    'DELETE',
+    path,
+    body: body,
+    extraHeaders: extraHeaders,
+  );
 
   // Upload ảnh hoặc âm thanh lên Supabase thông qua Backend API
   static core.Future<core.Map<core.String, dynamic>> uploadFile({
@@ -211,9 +214,7 @@ class BackendService {
     }
 
     if (response.statusCode != 201 || result['success'] != true) {
-      throw core.Exception(
-        result['message'] ?? 'Upload file thất bại',
-      );
+      throw core.Exception(result['message'] ?? 'Upload file thất bại');
     }
 
     return core.Map<core.String, dynamic>.from(result['file'] as core.Map);
@@ -227,7 +228,9 @@ class BackendService {
 
     final result = jsonDecode(response.body);
     if (response.statusCode != 200 || result['success'] != true) {
-      throw core.Exception(result['message'] ?? 'Không thể cấp quyền tài khoản');
+      throw core.Exception(
+        result['message'] ?? 'Không thể cấp quyền tài khoản',
+      );
     }
 
     // Refresh token and verify claims
@@ -261,25 +264,19 @@ class BackendService {
   // QUÊN MẬT KHẨU QUA EMAIL OTP (KHÔNG CẦN TOKEN ĐĂNG NHẬP)
   // =========================
   static core.Future<void> sendResetOtp(core.String email) async {
-    await _postPublicJson(
-      '/api/auth/send-reset-otp',
-      {'email': email.trim()},
-      fallbackError: 'Không thể gửi mã xác nhận.',
-    );
+    await _postPublicJson('/api/auth/send-reset-otp', {
+      'email': email.trim(),
+    }, fallbackError: 'Không thể gửi mã xác nhận.');
   }
 
   static core.Future<void> verifyResetOtp({
     required core.String email,
     required core.String otp,
   }) async {
-    await _postPublicJson(
-      '/api/auth/verify-reset-otp',
-      {
-        'email': email.trim(),
-        'otp': otp.trim(),
-      },
-      fallbackError: 'Mã xác nhận không đúng.',
-    );
+    await _postPublicJson('/api/auth/verify-reset-otp', {
+      'email': email.trim(),
+      'otp': otp.trim(),
+    }, fallbackError: 'Mã xác nhận không đúng.');
   }
 
   static core.Future<void> resetPasswordWithOtp({
@@ -287,15 +284,11 @@ class BackendService {
     required core.String otp,
     required core.String newPassword,
   }) async {
-    await _postPublicJson(
-      '/api/auth/reset-password-with-otp',
-      {
-        'email': email.trim(),
-        'otp': otp.trim(),
-        'newPassword': newPassword,
-      },
-      fallbackError: 'Không thể đặt lại mật khẩu.',
-    );
+    await _postPublicJson('/api/auth/reset-password-with-otp', {
+      'email': email.trim(),
+      'otp': otp.trim(),
+      'newPassword': newPassword,
+    }, fallbackError: 'Không thể đặt lại mật khẩu.');
   }
 
   // =========================
@@ -306,15 +299,11 @@ class BackendService {
     required core.String email,
     required core.String password,
   }) async {
-    await _postPublicJson(
-      '/api/auth/send-register-otp',
-      {
-        'fullName': fullName.trim(),
-        'email': email.trim(),
-        'password': password,
-      },
-      fallbackError: 'Không thể gửi mã xác nhận OTP.',
-    );
+    await _postPublicJson('/api/auth/send-register-otp', {
+      'fullName': fullName.trim(),
+      'email': email.trim(),
+      'password': password,
+    }, fallbackError: 'Không thể gửi mã xác nhận OTP.');
   }
 
   static core.Future<void> registerWithOtp({
@@ -323,15 +312,11 @@ class BackendService {
     required core.String password,
     required core.String otp,
   }) async {
-    await _postPublicJson(
-      '/api/auth/register-with-otp',
-      {
-        'fullName': fullName.trim(),
-        'email': email.trim(),
-        'password': password,
-        'otp': otp.trim(),
-      },
-      fallbackError: 'Không thể hoàn tất đăng ký.',
-    );
+    await _postPublicJson('/api/auth/register-with-otp', {
+      'fullName': fullName.trim(),
+      'email': email.trim(),
+      'password': password,
+      'otp': otp.trim(),
+    }, fallbackError: 'Không thể hoàn tất đăng ký.');
   }
 }

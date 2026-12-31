@@ -26,9 +26,5 @@ class Question {
   final String content;
   final List<Option> options;
 
-  Question({
-    required this.id,
-    required this.content,
-    required this.options,
-  });
+  Question({required this.id, required this.content, required this.options});
 }

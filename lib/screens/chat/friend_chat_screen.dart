@@ -199,8 +199,9 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
 
     try {
       final exams = await ExamService.getPublishedExams(limit: 30);
-      final validExams =
-          exams.where((e) => (e.soLuongCauHoi ?? 0) > 0).toList();
+      final validExams = exams
+          .where((e) => (e.soLuongCauHoi ?? 0) > 0)
+          .toList();
       final pool = validExams.isNotEmpty ? validExams : exams;
       if (pool.isEmpty) {
         throw Exception('Hiện chưa có đề thi công khai nào để tạo phòng.');
@@ -227,18 +228,17 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
           .eq('trang_thai', true);
       final modeList = List<Map<String, dynamic>>.from(modesRes as List);
       if (modeList.isEmpty) {
-        throw Exception('Chưa có chế độ chơi nào đang hoạt động trên hệ thống.');
+        throw Exception(
+          'Chưa có chế độ chơi nào đang hoạt động trên hệ thống.',
+        );
       }
-      final duelMode = modeList.firstWhere(
-        (m) {
-          final name = (m['ten_che_do'] ?? '').toString().toLowerCase();
-          return name.contains('1vs1') ||
-              name.contains('1v1') ||
-              name.contains('đối kháng') ||
-              name.contains('thách đấu');
-        },
-        orElse: () => modeList.first,
-      );
+      final duelMode = modeList.firstWhere((m) {
+        final name = (m['ten_che_do'] ?? '').toString().toLowerCase();
+        return name.contains('1vs1') ||
+            name.contains('1v1') ||
+            name.contains('đối kháng') ||
+            name.contains('thách đấu');
+      }, orElse: () => modeList.first);
       roomPayload['che_do_choi_id'] = duelMode['id'];
 
       final roomRes = await supabase
@@ -251,8 +251,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
           '🎮 Mình mời bạn thách đấu 1vs1 (${exam.tieuDe})! Mã phòng: #$roomCode — vào DS phòng nhập mã để chơi ngay!';
       await _sendMessage(inviteText);
 
-      final myName = (myUser.displayName != null &&
-              myUser.displayName!.trim().isNotEmpty)
+      final myName =
+          (myUser.displayName != null && myUser.displayName!.trim().isNotEmpty)
           ? myUser.displayName!.trim()
           : _myEmail.split('@').first;
       await NotificationService.sendNotification(
@@ -266,9 +266,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => RoomLobbyScreen(
-            roomData: Map<String, dynamic>.from(roomRes),
-          ),
+          builder: (_) =>
+              RoomLobbyScreen(roomData: Map<String, dynamic>.from(roomRes)),
         ),
       );
     } catch (e) {
@@ -348,8 +347,10 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
           setState(() => _messages.add(msg));
           _scrollToBottom();
 
-          final sender =
-              (msg['nguoi_gui_email'] ?? '').toString().trim().toLowerCase();
+          final sender = (msg['nguoi_gui_email'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
           if (sender != _myEmail) {
             ChatService.markFriendMessagesAsRead(
               myEmail: _myEmail,
@@ -408,7 +409,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
 
       // Gửi thông báo chuông cho bạn bè (chạy nền, không chặn UI chat)
       final myUser = FirebaseAuth.instance.currentUser;
-      final myName = (myUser?.displayName != null &&
+      final myName =
+          (myUser?.displayName != null &&
               myUser!.displayName!.trim().isNotEmpty)
           ? myUser.displayName!.trim()
           : _myEmail.split('@').first;
@@ -450,12 +452,15 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
-    final textColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final textColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
     final avatarUrl = (widget.friendAvatarUrl ?? '').trim();
     final rankLabel = (widget.friendRank ?? '').trim().toUpperCase();
 
@@ -586,162 +591,157 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 46,
+                            color: Colors.grey,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Chưa thể tải tin nhắn.\n${_errorMessage!}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: subColor, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 10),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _isLoading = true;
+                                _errorMessage = null;
+                              });
+                              _initChat();
+                            },
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _messages.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.waving_hand_rounded,
+                            size: 46,
+                            color: primaryPurple,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Hãy gửi lời chào tới ${widget.friendName}!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: textColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: _quickGreetings.map((g) {
+                              return ActionChip(
+                                label: Text(g),
+                                onPressed: () => _sendMessage(g),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                    itemCount: _messages.length,
+                    itemBuilder: (_, idx) {
+                      final msg = _messages[idx];
+                      final sender = (msg['nguoi_gui_email'] ?? '')
+                          .toString()
+                          .trim()
+                          .toLowerCase();
+                      final isMe = sender == _myEmail;
+                      final timeText = _formatTime(msg['ngay_tao']);
+                      final voiceMsg = VoiceMessageService.parse(
+                        msg['noi_dung'],
+                      );
+
+                      return Align(
+                        alignment: isMe
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.74,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMe ? primaryPurple : surface,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(isMe ? 16 : 4),
+                              bottomRight: Radius.circular(isMe ? 4 : 16),
+                            ),
+                            border: isMe
+                                ? null
+                                : Border.all(color: borderColor),
+                          ),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: isMe
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                size: 46,
-                                color: Colors.grey,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'Chưa thể tải tin nhắn.\n${_errorMessage!}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: subColor, fontSize: 13.5),
-                              ),
-                              const SizedBox(height: 10),
-                              ElevatedButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    _isLoading = true;
-                                    _errorMessage = null;
-                                  });
-                                  _initChat();
-                                },
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Thử lại'),
-                              ),
+                              if (voiceMsg != null)
+                                VoiceMessageBubble(
+                                  url: voiceMsg.url,
+                                  durationSeconds: voiceMsg.durationSeconds,
+                                  isMe: isMe,
+                                  primaryColor: primaryPurple,
+                                  textColor: textColor,
+                                  subColor: subColor,
+                                )
+                              else
+                                Text(
+                                  (msg['noi_dung'] ?? '').toString(),
+                                  style: TextStyle(
+                                    color: isMe ? Colors.white : textColor,
+                                    fontSize: 14.5,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              if (timeText.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  timeText,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: isMe ? Colors.white70 : subColor,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                      )
-                    : _messages.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.waving_hand_rounded,
-                                    size: 46,
-                                    color: primaryPurple,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    'Hãy gửi lời chào tới ${widget.friendName}!',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    alignment: WrapAlignment.center,
-                                    children: _quickGreetings.map((g) {
-                                      return ActionChip(
-                                        label: Text(g),
-                                        onPressed: () => _sendMessage(g),
-                                      );
-                                    }).toList(),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-                            itemCount: _messages.length,
-                            itemBuilder: (_, idx) {
-                              final msg = _messages[idx];
-                              final sender = (msg['nguoi_gui_email'] ?? '')
-                                  .toString()
-                                  .trim()
-                                  .toLowerCase();
-                              final isMe = sender == _myEmail;
-                              final timeText = _formatTime(msg['ngay_tao']);
-                              final voiceMsg =
-                                  VoiceMessageService.parse(msg['noi_dung']);
-
-                              return Align(
-                                alignment: isMe
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.of(context).size.width * 0.74,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isMe ? primaryPurple : surface,
-                                    borderRadius: BorderRadius.only(
-                                      topLeft: const Radius.circular(16),
-                                      topRight: const Radius.circular(16),
-                                      bottomLeft: Radius.circular(isMe ? 16 : 4),
-                                      bottomRight:
-                                          Radius.circular(isMe ? 4 : 16),
-                                    ),
-                                    border: isMe
-                                        ? null
-                                        : Border.all(color: borderColor),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: isMe
-                                        ? CrossAxisAlignment.end
-                                        : CrossAxisAlignment.start,
-                                    children: [
-                                      if (voiceMsg != null)
-                                        VoiceMessageBubble(
-                                          url: voiceMsg.url,
-                                          durationSeconds:
-                                              voiceMsg.durationSeconds,
-                                          isMe: isMe,
-                                          primaryColor: primaryPurple,
-                                          textColor: textColor,
-                                          subColor: subColor,
-                                        )
-                                      else
-                                        Text(
-                                          (msg['noi_dung'] ?? '').toString(),
-                                          style: TextStyle(
-                                            color:
-                                                isMe ? Colors.white : textColor,
-                                            fontSize: 14.5,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                      if (timeText.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          timeText,
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: isMe
-                                                ? Colors.white70
-                                                : subColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                      );
+                    },
+                  ),
           ),
           Container(
             padding: EdgeInsets.fromLTRB(

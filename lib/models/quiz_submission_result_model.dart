@@ -20,20 +20,15 @@ class QuizSubmissionResultModel {
     required this.status,
   });
 
-  factory QuizSubmissionResultModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory QuizSubmissionResultModel.fromJson(Map<String, dynamic> json) {
     return QuizSubmissionResultModel(
       attemptId: json['attemptId']?.toString() ?? '',
       totalScore: (json['totalScore'] as num?)?.toDouble() ?? 0,
       correctCount: (json['correctCount'] as num?)?.toInt() ?? 0,
       wrongCount: (json['wrongCount'] as num?)?.toInt() ?? 0,
-      unansweredCount:
-          (json['unansweredCount'] as num?)?.toInt() ?? 0,
-      totalQuestions:
-          (json['totalQuestions'] as num?)?.toInt() ?? 0,
-      timeSpentSeconds:
-          (json['timeSpentSeconds'] as num?)?.toInt() ?? 0,
+      unansweredCount: (json['unansweredCount'] as num?)?.toInt() ?? 0,
+      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
+      timeSpentSeconds: (json['timeSpentSeconds'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? '',
     );
   }

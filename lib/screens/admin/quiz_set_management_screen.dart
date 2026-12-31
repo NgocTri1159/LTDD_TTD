@@ -34,11 +34,7 @@ Widget buildSmartQuizImage(
     }
   }
 
-  return Image.network(
-    trimmed,
-    fit: fit,
-    errorBuilder: (_, _, _) => fallback,
-  );
+  return Image.network(trimmed, fit: fit, errorBuilder: (_, _, _) => fallback);
 }
 
 Future<core.String?> pickAndUploadQuizImage(
@@ -60,18 +56,16 @@ Future<core.String?> pickAndUploadQuizImage(
       ? picked.name.split('.').last.toLowerCase()
       : 'jpg';
   final mimeExt = ext == 'jpg' ? 'jpeg' : ext;
-  final fileName =
-      '$folder/${core.DateTime.now().millisecondsSinceEpoch}.$ext';
+  final fileName = '$folder/${core.DateTime.now().millisecondsSinceEpoch}.$ext';
 
   try {
     final supabase = Supabase.instance.client;
-    await supabase.storage.from('quiz_images').uploadBinary(
+    await supabase.storage
+        .from('quiz_images')
+        .uploadBinary(
           fileName,
           bytes,
-          fileOptions: FileOptions(
-            contentType: 'image/$mimeExt',
-            upsert: true,
-          ),
+          fileOptions: FileOptions(contentType: 'image/$mimeExt', upsert: true),
         );
     return supabase.storage.from('quiz_images').getPublicUrl(fileName);
   } catch (_) {
@@ -174,8 +168,9 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
 
       final core.Map<core.String, core.String> userMap = {};
       try {
-        final usersRes =
-            await _supabase.from('nguoi_dung').select('id, ho_ten, email');
+        final usersRes = await _supabase
+            .from('nguoi_dung')
+            .select('id, ho_ten, email');
         for (final row in (usersRes as core.List)) {
           if (row is core.Map) {
             final id = row['id']?.toString() ?? '';
@@ -235,17 +230,18 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
   }
 
   core.String _getSubjectName(core.Map<core.String, dynamic> quizSet) {
-    final directName = (quizSet['ten_mon'] ??
-            quizSet['ten_mon_hoc'] ??
-            quizSet['ten_chu_de'] ??
-            quizSet['chu_de'] ??
-            '')
-        .toString()
-        .trim();
+    final directName =
+        (quizSet['ten_mon'] ??
+                quizSet['ten_mon_hoc'] ??
+                quizSet['ten_chu_de'] ??
+                quizSet['chu_de'] ??
+                '')
+            .toString()
+            .trim();
     if (directName.isNotEmpty) return directName;
 
-    final subjectId =
-        (quizSet['mon_hoc_id'] ?? quizSet['chu_de_id'] ?? '').toString();
+    final subjectId = (quizSet['mon_hoc_id'] ?? quizSet['chu_de_id'] ?? '')
+        .toString();
     if (subjectId.isNotEmpty) {
       for (final s in _subjects) {
         if (s['id']?.toString() == subjectId) {
@@ -265,8 +261,8 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
     final direct = (quizSet['ten_nguoi_tao'] ?? '').toString().trim();
     if (direct.isNotEmpty) return direct;
 
-    final creatorId =
-        (quizSet['nguoi_tao_id'] ?? quizSet['user_id'] ?? '').toString();
+    final creatorId = (quizSet['nguoi_tao_id'] ?? quizSet['user_id'] ?? '')
+        .toString();
     if (creatorId.isNotEmpty && _creatorNames.containsKey(creatorId)) {
       return _creatorNames[creatorId]!;
     }
@@ -293,8 +289,9 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
 
   core.List<core.Map<core.String, dynamic>> get _filteredQuizSets {
     return _quizSets.where((item) {
-      final title =
-          (item['tieu_de'] ?? item['ten_bo_de'] ?? '').toString().toLowerCase();
+      final title = (item['tieu_de'] ?? item['ten_bo_de'] ?? '')
+          .toString()
+          .toLowerCase();
       final subject = _getSubjectName(item);
       final creator = _getCreatorName(item).toLowerCase();
       final visibility = normalizeExamVisibility(item);
@@ -750,8 +747,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
                             Icon(
                               Icons.menu_book_rounded,
                               size: 13.5,
-                              color:
-                                  isSelected ? Colors.white : primaryPurple,
+                              color: isSelected ? Colors.white : primaryPurple,
                             ),
                             const SizedBox(width: 5),
                           ],
@@ -839,9 +835,7 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
           Icon(
             isPublic ? Icons.public_rounded : Icons.lock_rounded,
             size: 12,
-            color: isPublic
-                ? const Color(0xFF16A34A)
-                : const Color(0xFFD97706),
+            color: isPublic ? const Color(0xFF16A34A) : const Color(0xFFD97706),
           ),
           const SizedBox(width: 4),
           Text(
@@ -896,10 +890,12 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
     final subject = _getSubjectName(quizSet);
     final questionCount = _getQuestionCount(quizSet);
     final creator = _getCreatorName(quizSet);
-    final duration =
-        _formatDuration(quizSet['thoi_gian_lam_bai'] ?? quizSet['thoi_gian']);
-    final imageUrl =
-        (quizSet['anh_bia_url'] ?? quizSet['hinh_anh'] ?? '').toString().trim();
+    final duration = _formatDuration(
+      quizSet['thoi_gian_lam_bai'] ?? quizSet['thoi_gian'],
+    );
+    final imageUrl = (quizSet['anh_bia_url'] ?? quizSet['hinh_anh'] ?? '')
+        .toString()
+        .trim();
     final isPublic = normalizeExamVisibility(quizSet) == 'public';
 
     return Container(
@@ -1114,150 +1110,147 @@ class _QuizSetManagementScreenState extends State<QuizSetManagementScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                              border:
-                                  Border.all(color: const Color(0xFFE4E7F5)),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE4E7F5)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: Color(0xFFDC2626),
+                              size: 46,
                             ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.error_outline_rounded,
-                                  color: Color(0xFFDC2626),
-                                  size: 46,
+                            const SizedBox(height: 12),
+                            Text(
+                              _errorMessage!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: mutedText),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: _loadData,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primaryPurple,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
+                              ),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Thử lại'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadData,
+                    color: primaryPurple,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_quizSets.isNotEmpty) ...[
+                                _buildSummaryBar(),
                                 const SizedBox(height: 12),
-                                Text(
-                                  _errorMessage!,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(color: mutedText),
-                                ),
-                                const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  onPressed: _loadData,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: primaryPurple,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                _buildSubjectFilterPanel(filtered.length),
+                                const SizedBox(height: 14),
+                              ],
+                              if (filtered.isEmpty)
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 42,
+                                    horizontal: 20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4E7F5),
                                     ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Thử lại'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadData,
-                        color: primaryPurple,
-                        child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 820),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (_quizSets.isNotEmpty) ...[
-                                    _buildSummaryBar(),
-                                    const SizedBox(height: 12),
-                                    _buildSubjectFilterPanel(filtered.length),
-                                    const SizedBox(height: 14),
-                                  ],
-                                  if (filtered.isEmpty)
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 42,
-                                        horizontal: 20,
+                                  child: Column(
+                                    children: [
+                                      const Icon(
+                                        Icons.folder_off_outlined,
+                                        size: 46,
+                                        color: Color(0xFFA5B4FC),
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: const Color(0xFFE4E7F5),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _hasActiveFilters
+                                            ? 'Không tìm thấy bộ đề phù hợp'
+                                            : 'Chưa có bộ đề nào',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: darkText,
                                         ),
                                       ),
-                                      child: Column(
-                                        children: [
-                                          const Icon(
-                                            Icons.folder_off_outlined,
-                                            size: 46,
-                                            color: Color(0xFFA5B4FC),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          Text(
-                                            _hasActiveFilters
-                                                ? 'Không tìm thấy bộ đề phù hợp'
-                                                : 'Chưa có bộ đề nào',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800,
-                                              color: darkText,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _hasActiveFilters
-                                                ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.'
-                                                : 'Nhấn nút "Thêm bộ đề" bên dưới để tạo bộ đề mới.',
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: mutedText,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 14),
-                                          ElevatedButton.icon(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: primaryPurple,
-                                              foregroundColor: Colors.white,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                            ),
-                                            onPressed: _hasActiveFilters
-                                                ? _resetFilters
-                                                : () => _openQuizSetDetail(),
-                                            icon: Icon(
-                                              _hasActiveFilters
-                                                  ? Icons.refresh_rounded
-                                                  : Icons.add_rounded,
-                                              size: 18,
-                                            ),
-                                            label: Text(
-                                              _hasActiveFilters
-                                                  ? 'Xóa bộ lọc'
-                                                  : 'Tạo bộ đề ngay',
-                                            ),
-                                          ),
-                                        ],
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _hasActiveFilters
+                                            ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.'
+                                            : 'Nhấn nút "Thêm bộ đề" bên dưới để tạo bộ đề mới.',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: mutedText,
+                                        ),
                                       ),
-                                    )
-                                  else
-                                    ...filtered.map(_buildQuizSetCard),
-                                ],
-                              ),
-                            ),
+                                      const SizedBox(height: 14),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: primaryPurple,
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed: _hasActiveFilters
+                                            ? _resetFilters
+                                            : () => _openQuizSetDetail(),
+                                        icon: Icon(
+                                          _hasActiveFilters
+                                              ? Icons.refresh_rounded
+                                              : Icons.add_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          _hasActiveFilters
+                                              ? 'Xóa bộ lọc'
+                                              : 'Tạo bộ đề ngay',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                ...filtered.map(_buildQuizSetCard),
+                            ],
                           ),
                         ),
                       ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -1338,13 +1331,14 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
   core.List<core.String> get _subjectItems {
     final set = <core.String>{..._defaultSubjects};
     for (final s in widget.subjects) {
-      final name = (s['ten_mon'] ??
-              s['ten_mon_hoc'] ??
-              s['ten_chu_de'] ??
-              s['ten'] ??
-              '')
-          .toString()
-          .trim();
+      final name =
+          (s['ten_mon'] ??
+                  s['ten_mon_hoc'] ??
+                  s['ten_chu_de'] ??
+                  s['ten'] ??
+                  '')
+              .toString()
+              .trim();
       if (name.isNotEmpty) set.add(name);
     }
     if (_selectedSubject.isNotEmpty) set.add(_selectedSubject);
@@ -1353,13 +1347,14 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
 
   core.String? _getSelectedSubjectId() {
     for (final s in widget.subjects) {
-      final name = (s['ten_mon'] ??
-              s['ten_mon_hoc'] ??
-              s['ten_chu_de'] ??
-              s['ten'] ??
-              '')
-          .toString()
-          .trim();
+      final name =
+          (s['ten_mon'] ??
+                  s['ten_mon_hoc'] ??
+                  s['ten_chu_de'] ??
+                  s['ten'] ??
+                  '')
+              .toString()
+              .trim();
       if (name == _selectedSubject) {
         return s['id']?.toString();
       }
@@ -1372,34 +1367,36 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     super.initState();
     if (widget.quizSet != null) {
       final qs = widget.quizSet!;
-      _titleController.text =
-          (qs['tieu_de'] ?? qs['ten_bo_de'] ?? '').toString();
+      _titleController.text = (qs['tieu_de'] ?? qs['ten_bo_de'] ?? '')
+          .toString();
       _descController.text = (qs['mo_ta'] ?? '').toString();
-      _coverImageSource =
-          (qs['anh_bia_url'] ?? qs['hinh_anh'] ?? '').toString().trim();
-
-      final rawSub = (qs['ten_mon'] ??
-              qs['ten_mon_hoc'] ??
-              qs['ten_chu_de'] ??
-              qs['chu_de'] ??
-              '')
+      _coverImageSource = (qs['anh_bia_url'] ?? qs['hinh_anh'] ?? '')
           .toString()
           .trim();
+
+      final rawSub =
+          (qs['ten_mon'] ??
+                  qs['ten_mon_hoc'] ??
+                  qs['ten_chu_de'] ??
+                  qs['chu_de'] ??
+                  '')
+              .toString()
+              .trim();
       if (rawSub.isNotEmpty) {
         _selectedSubject = rawSub;
       } else {
         final subId = (qs['mon_hoc_id'] ?? '').toString();
         for (final s in widget.subjects) {
           if (s['id']?.toString() == subId) {
-            _selectedSubject =
-                (s['ten_mon'] ?? s['ten'] ?? _selectedSubject).toString();
+            _selectedSubject = (s['ten_mon'] ?? s['ten'] ?? _selectedSubject)
+                .toString();
             break;
           }
         }
       }
 
-      final rawTime =
-          (qs['thoi_gian_lam_bai'] ?? qs['thoi_gian'] ?? '40:00').toString();
+      final rawTime = (qs['thoi_gian_lam_bai'] ?? qs['thoi_gian'] ?? '40:00')
+          .toString();
       if (rawTime.contains(':')) {
         _selectedDuration = rawTime;
       } else {
@@ -1440,7 +1437,8 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
       for (final ans in rawAnswers) {
         if (ans is core.Map) {
           final text = ans['noi_dung']?.toString() ?? '';
-          final isRight = ans['la_dung'] == true ||
+          final isRight =
+              ans['la_dung'] == true ||
               ans['la_dap_an_dung'] == true ||
               ans['is_correct'] == true;
           if (isRight && correctText.isEmpty) {
@@ -1538,10 +1536,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
       },
       for (final key in ['dap_an_sai_1', 'dap_an_sai_2', 'dap_an_sai_3'])
         if ((uiQuestion[key] ?? '').toString().trim().isNotEmpty)
-          {
-            'noi_dung': uiQuestion[key].toString().trim(),
-            'la_dung': false,
-          },
+          {'noi_dung': uiQuestion[key].toString().trim(), 'la_dung': false},
     ];
 
     final answersPayload = core.List.generate(rawOptions.length, (idx) {
@@ -1562,10 +1557,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     if (_isUploadingCover) return;
     setState(() => _isUploadingCover = true);
     try {
-      final uploaded = await pickAndUploadQuizImage(
-        context,
-        folder: 'covers',
-      );
+      final uploaded = await pickAndUploadQuizImage(context, folder: 'covers');
       if (uploaded != null && mounted) {
         setState(() => _coverImageSource = uploaded);
       }
@@ -1601,9 +1593,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
       bankQuestions = await QuizService.getQuestionsBySubject(subjectId);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi tải kho câu hỏi: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi tải kho câu hỏi: $e')));
         setState(() => _isLoadingBank = false);
       }
       return;
@@ -1670,8 +1662,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                   selectedIds.clear();
                                 } else {
                                   selectedIds.addAll(
-                                    bankQuestions
-                                        .map((e) => e['id'].toString()),
+                                    bankQuestions.map(
+                                      (e) => e['id'].toString(),
+                                    ),
                                   );
                                 }
                               });
@@ -1790,8 +1783,11 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                               ? null
                               : () async {
                                   final chosen = bankQuestions
-                                      .where((q) => selectedIds
-                                          .contains(q['id'].toString()))
+                                      .where(
+                                        (q) => selectedIds.contains(
+                                          q['id'].toString(),
+                                        ),
+                                      )
                                       .toList();
                                   Navigator.pop(ctx);
                                   await _importFromBank(chosen);
@@ -1828,7 +1824,8 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
   Future<void> _importFromBank(
     core.List<core.Map<core.String, dynamic>> chosen,
   ) async {
-    final subjectId = _getSelectedSubjectId() ??
+    final subjectId =
+        _getSelectedSubjectId() ??
         (widget.quizSet?['mon_hoc_id']?.toString() ?? '');
     final qType = await _supabase
         .from('loai_cau_hoi')
@@ -1912,8 +1909,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
         'mon_hoc_id': subjectId,
         'cong_khai': _selectedVisibility == 'public',
         'trang_thai': 'da_xuat_ban',
-        'anh_bia_url':
-            _coverImageSource.isNotEmpty ? _coverImageSource : null,
+        'anh_bia_url': _coverImageSource.isNotEmpty ? _coverImageSource : null,
       };
 
       core.String targetDeThiId = _quizSetId;
@@ -1924,8 +1920,11 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
         if (currentUid != null) {
           payload['nguoi_tao_id'] = currentUid;
         }
-        final inserted =
-            await _supabase.from('de_thi').insert(payload).select().single();
+        final inserted = await _supabase
+            .from('de_thi')
+            .insert(payload)
+            .select()
+            .single();
         targetDeThiId = inserted['id']?.toString() ?? '';
 
         final qType = await _supabase
@@ -1950,12 +1949,14 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
         try {
           await _supabase
               .from('de_thi')
-              .update({'thoi_gian_lam_bai': seconds}).eq('id', targetDeThiId);
+              .update({'thoi_gian_lam_bai': seconds})
+              .eq('id', targetDeThiId);
         } catch (_) {
           try {
             await _supabase
                 .from('de_thi')
-                .update({'thoi_gian': seconds}).eq('id', targetDeThiId);
+                .update({'thoi_gian': seconds})
+                .eq('id', targetDeThiId);
           } catch (_) {}
         }
       }
@@ -2004,7 +2005,8 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
     if (_isEditing && _quizSetId.isNotEmpty) {
       try {
         final qId = question?['id']?.toString() ?? '';
-        final subjectId = _getSelectedSubjectId() ??
+        final subjectId =
+            _getSelectedSubjectId() ??
             (widget.quizSet?['mon_hoc_id']?.toString() ?? '');
         final qType = await _supabase
             .from('loai_cau_hoi')
@@ -2014,10 +2016,13 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
         final loaiCauHoiId = qType?['id']?.toString();
 
         if (qId.isNotEmpty) {
-          await _supabase.from('cau_hoi').update({
-            'noi_dung': result['noi_dung'],
-            'hinh_anh_url': result['hinh_anh_url'],
-          }).eq('id', qId);
+          await _supabase
+              .from('cau_hoi')
+              .update({
+                'noi_dung': result['noi_dung'],
+                'hinh_anh_url': result['hinh_anh_url'],
+              })
+              .eq('id', qId);
 
           await _supabase.from('dap_an').delete().eq('cau_hoi_id', qId);
 
@@ -2028,10 +2033,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
             },
             for (final key in ['dap_an_sai_1', 'dap_an_sai_2', 'dap_an_sai_3'])
               if ((result[key] ?? '').toString().trim().isNotEmpty)
-                {
-                  'noi_dung': result[key].toString().trim(),
-                  'la_dung': false,
-                },
+                {'noi_dung': result[key].toString().trim(), 'la_dung': false},
           ];
 
           final answersPayload = core.List.generate(rawOptions.length, (idx) {
@@ -2059,9 +2061,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
         await _loadQuestions();
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi lưu câu hỏi: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi lưu câu hỏi: $e')));
       }
     } else {
       setState(() {
@@ -2404,8 +2406,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(22),
-                            border:
-                                Border.all(color: const Color(0xFFE6E8F8)),
+                            border: Border.all(color: const Color(0xFFE6E8F8)),
                             boxShadow: [
                               BoxShadow(
                                 color: primaryPurple.withValues(alpha: 0.05),
@@ -2434,8 +2435,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                         height: 116,
                                         decoration: BoxDecoration(
                                           color: cardLavender,
-                                          borderRadius:
-                                              BorderRadius.circular(18),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                           border: Border.all(
                                             color: primaryPurple.withValues(
                                               alpha: 0.3,
@@ -2444,15 +2446,16 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                           ),
                                         ),
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
                                           child: _isUploadingCover
                                               ? const Center(
                                                   child:
                                                       CircularProgressIndicator(
-                                                    color: primaryPurple,
-                                                    strokeWidth: 2.5,
-                                                  ),
+                                                        color: primaryPurple,
+                                                        strokeWidth: 2.5,
+                                                      ),
                                                 )
                                               : buildSmartQuizImage(
                                                   _coverImageSource,
@@ -2560,10 +2563,12 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: fieldFill,
-                                            borderRadius:
-                                                BorderRadius.circular(14),
-                                            border:
-                                                Border.all(color: fieldBorder),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            border: Border.all(
+                                              color: fieldBorder,
+                                            ),
                                           ),
                                           child: DropdownButtonHideUnderline(
                                             child: DropdownButton<core.String>(
@@ -2612,10 +2617,12 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: fieldFill,
-                                            borderRadius:
-                                                BorderRadius.circular(14),
-                                            border:
-                                                Border.all(color: fieldBorder),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            border: Border.all(
+                                              color: fieldBorder,
+                                            ),
                                           ),
                                           child: DropdownButtonHideUnderline(
                                             child: DropdownButton<core.String>(
@@ -2668,8 +2675,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(22),
-                            border:
-                                Border.all(color: const Color(0xFFE6E8F8)),
+                            border: Border.all(color: const Color(0xFFE6E8F8)),
                             boxShadow: [
                               BoxShadow(
                                 color: primaryPurple.withValues(alpha: 0.05),
@@ -2742,19 +2748,22 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                   itemCount: _questions.length,
                                   itemBuilder: (_, idx) {
                                     final q = _questions[idx];
-                                    final content = (q['noi_dung'] ??
-                                            q['cau_hoi'] ??
-                                            'Câu hỏi ${idx + 1}')
-                                        .toString();
-                                    final correctAns = (q['dap_an_dung'] ??
-                                            q['correct_answer'] ??
-                                            '')
-                                        .toString();
-                                    final qImg = (q['hinh_anh_url'] ??
-                                            q['hinh_anh'] ??
-                                            '')
-                                        .toString()
-                                        .trim();
+                                    final content =
+                                        (q['noi_dung'] ??
+                                                q['cau_hoi'] ??
+                                                'Câu hỏi ${idx + 1}')
+                                            .toString();
+                                    final correctAns =
+                                        (q['dap_an_dung'] ??
+                                                q['correct_answer'] ??
+                                                '')
+                                            .toString();
+                                    final qImg =
+                                        (q['hinh_anh_url'] ??
+                                                q['hinh_anh'] ??
+                                                '')
+                                            .toString()
+                                            .trim();
 
                                     return Container(
                                       margin: const EdgeInsets.only(bottom: 10),
@@ -2841,8 +2850,7 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                                               overflow:
                                                                   TextOverflow
                                                                       .ellipsis,
-                                                              style:
-                                                                  const TextStyle(
+                                                              style: const TextStyle(
                                                                 fontSize: 12,
                                                                 fontWeight:
                                                                     FontWeight
@@ -2894,8 +2902,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                           ),
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                       ),
                                       icon: _isLoadingBank
@@ -2937,8 +2946,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                           ),
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                       ),
                                       icon: const Icon(
@@ -2983,10 +2993,8 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                   ),
                                   onPressed: _isSaving
                                       ? null
-                                      : () => Navigator.pop(
-                                            context,
-                                            _hasChanges,
-                                          ),
+                                      : () =>
+                                            Navigator.pop(context, _hasChanges),
                                   child: const Text(
                                     'Hủy',
                                     style: TextStyle(
@@ -3008,8 +3016,9 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                     backgroundColor: primaryPurple,
                                     foregroundColor: Colors.white,
                                     elevation: 2,
-                                    shadowColor:
-                                        primaryPurple.withValues(alpha: 0.35),
+                                    shadowColor: primaryPurple.withValues(
+                                      alpha: 0.35,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -3026,7 +3035,8 @@ class _QuizSetDetailScreenState extends State<QuizSetDetailScreen> {
                                       : Icon(
                                           _isEditing
                                               ? Icons.save_rounded
-                                              : Icons.add_circle_outline_rounded,
+                                              : Icons
+                                                    .add_circle_outline_rounded,
                                           size: 20,
                                         ),
                                   label: Text(
@@ -3085,7 +3095,8 @@ class _QuestionEditorScreenState extends State<QuestionEditorScreen> {
   static const Color mutedText = Color(0xFF6B708D);
 
   final TextEditingController _questionController = TextEditingController();
-  final TextEditingController _correctAnswerController = TextEditingController();
+  final TextEditingController _correctAnswerController =
+      TextEditingController();
   final TextEditingController _wrong1Controller = TextEditingController();
   final TextEditingController _wrong2Controller = TextEditingController();
   final TextEditingController _wrong3Controller = TextEditingController();
@@ -3100,10 +3111,11 @@ class _QuestionEditorScreenState extends State<QuestionEditorScreen> {
     super.initState();
     final q = widget.question;
     if (q != null) {
-      _questionController.text =
-          (q['noi_dung'] ?? q['cau_hoi'] ?? '').toString();
-      _questionImageSource =
-          (q['hinh_anh_url'] ?? q['hinh_anh'] ?? '').toString().trim();
+      _questionController.text = (q['noi_dung'] ?? q['cau_hoi'] ?? '')
+          .toString();
+      _questionImageSource = (q['hinh_anh_url'] ?? q['hinh_anh'] ?? '')
+          .toString()
+          .trim();
       _correctAnswerController.text =
           (q['dap_an_dung'] ?? q['correct_answer'] ?? '').toString();
       _wrong1Controller.text = (q['dap_an_sai_1'] ?? '').toString();
@@ -3172,8 +3184,9 @@ class _QuestionEditorScreenState extends State<QuestionEditorScreen> {
       'dap_an_sai_1': w1,
       'dap_an_sai_2': w2,
       'dap_an_sai_3': w3,
-      'hinh_anh_url':
-          _questionImageSource.isNotEmpty ? _questionImageSource : null,
+      'hinh_anh_url': _questionImageSource.isNotEmpty
+          ? _questionImageSource
+          : null,
     };
 
     Navigator.pop(context, result);
@@ -3390,9 +3403,9 @@ class _QuestionEditorScreenState extends State<QuestionEditorScreen> {
                                             ? const Center(
                                                 child:
                                                     CircularProgressIndicator(
-                                                  color: primaryPurple,
-                                                  strokeWidth: 2.5,
-                                                ),
+                                                      color: primaryPurple,
+                                                      strokeWidth: 2.5,
+                                                    ),
                                               )
                                             : buildSmartQuizImage(
                                                 _questionImageSource,
@@ -3657,8 +3670,9 @@ class _QuestionEditorScreenState extends State<QuestionEditorScreen> {
                                   backgroundColor: primaryPurple,
                                   foregroundColor: Colors.white,
                                   elevation: 2,
-                                  shadowColor:
-                                      primaryPurple.withValues(alpha: 0.35),
+                                  shadowColor: primaryPurple.withValues(
+                                    alpha: 0.35,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
                                   ),

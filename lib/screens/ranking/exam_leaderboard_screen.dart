@@ -68,18 +68,26 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
     });
 
     try {
-      final res = await _supabase
-          .from('lan_lam_bai')
-          .select(
-            'nguoi_dung_id, tong_diem, so_cau_dung, tong_so_cau, '
-            'thoi_gian_lam_bai_giay, trang_thai, '
-            'nguoi_dung:nguoi_dung_id(*)',
-          )
-          .eq('de_thi_id', widget.examId)
-          .inFilter('trang_thai', ['hoan_thanh', 'qua_gio'])
-          .limit(300);
+      // Lấy hết lượt làm theo từng trang, tránh bỏ sót người đứng đầu
+      const pageSize = 500;
+      final rows = <Map<String, dynamic>>[];
+      while (true) {
+        final res = await _supabase
+            .from('lan_lam_bai')
+            .select(
+              'nguoi_dung_id, tong_diem, so_cau_dung, tong_so_cau, '
+              'thoi_gian_lam_bai_giay, trang_thai, '
+              'nguoi_dung:nguoi_dung_id(*)',
+            )
+            .eq('de_thi_id', widget.examId)
+            .inFilter('trang_thai', ['hoan_thanh', 'qua_gio'])
+            .order('id', ascending: true)
+            .range(rows.length, rows.length + pageSize - 1);
 
-      final rows = List<Map<String, dynamic>>.from(res as List);
+        final page = List<Map<String, dynamic>>.from(res as List);
+        rows.addAll(page);
+        if (page.length < pageSize) break;
+      }
 
       // Giữ lại thành tích tốt nhất của mỗi người chơi trên bộ đề này
       final Map<String, _ExamRankEntry> bestByUser = {};
@@ -97,15 +105,19 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
         final resolvedName = displayName.isNotEmpty
             ? displayName
             : (fullName.isNotEmpty
-                ? fullName
-                : (email.contains('@') ? email.split('@').first : 'Người chơi'));
+                  ? fullName
+                  : (email.contains('@')
+                        ? email.split('@').first
+                        : 'Người chơi'));
 
-        final avatarUrl = (profile['anh_dai_dien_url'] ??
-                profile['anh_dai_dien'] ??
-                '')
+        final avatarUrl =
+            (profile['anh_dai_dien_url'] ?? profile['anh_dai_dien'] ?? '')
+                .toString()
+                .trim();
+        final tier = (profile['hang'] ?? 'ĐỒNG')
             .toString()
-            .trim();
-        final tier = (profile['hang'] ?? 'ĐỒNG').toString().trim().toUpperCase();
+            .trim()
+            .toUpperCase();
 
         final entry = _ExamRankEntry(
           userId: uid,
@@ -166,8 +178,7 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
   }
 
   Widget _buildAvatar(_ExamRankEntry entry, double size, Color borderColor) {
-    final initial =
-        entry.name.isNotEmpty ? entry.name[0].toUpperCase() : 'P';
+    final initial = entry.name.isNotEmpty ? entry.name[0].toUpperCase() : 'P';
     return Container(
       width: size,
       height: size,
@@ -311,8 +322,9 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
     required double pedestalHeight,
     required bool isDark,
   }) {
-    final textPrimary =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
     final isMe = entry.userId == _currentUid;
 
     return Expanded(
@@ -362,11 +374,10 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
             margin: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               color: medalColor.withValues(alpha: isDark ? 0.25 : 0.16),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border.all(
-                color: medalColor.withValues(alpha: 0.45),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
               ),
+              border: Border.all(color: medalColor.withValues(alpha: 0.45)),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -412,9 +423,7 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
             ? primaryPurple.withValues(alpha: 0.22)
             : const Color(0xFFECEEFF),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: primaryPurple.withValues(alpha: 0.35),
-        ),
+        border: Border.all(color: primaryPurple.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
@@ -463,18 +472,20 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
     final isMe = entry.userId == _currentUid;
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
     final border = isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
-    final textPrimary =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final textSub =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
 
     final Color rankColor = rank == 1
         ? const Color(0xFFF59E0B)
         : rank == 2
-            ? const Color(0xFF64748B)
-            : rank == 3
-                ? const Color(0xFFB45309)
-                : (isMe ? primaryPurple : textSub);
+        ? const Color(0xFF64748B)
+        : rank == 3
+        ? const Color(0xFFB45309)
+        : (isMe ? primaryPurple : textSub);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -482,8 +493,8 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
       decoration: BoxDecoration(
         color: isMe
             ? (isDark
-                ? primaryPurple.withValues(alpha: 0.16)
-                : const Color(0xFFF2F3FF))
+                  ? primaryPurple.withValues(alpha: 0.16)
+                  : const Color(0xFFF2F3FF))
             : surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
@@ -582,8 +593,9 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
 
     return Scaffold(
       backgroundColor: pageBg,
@@ -596,136 +608,123 @@ class _ExamLeaderboardScreenState extends State<ExamLeaderboardScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                size: 48,
-                                color: Color(0xFFDC2626),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style:
-                                    const TextStyle(color: Color(0xFFDC2626)),
-                              ),
-                              const SizedBox(height: 14),
-                              ElevatedButton.icon(
-                                onPressed: _loadLeaderboard,
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Thử lại'),
-                              ),
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 48,
+                            color: Color(0xFFDC2626),
                           ),
-                        ),
-                      )
-                    : _entries.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.leaderboard_outlined,
-                                    size: 58,
-                                    color: Colors.grey.shade400,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'Chưa có ai hoàn thành bộ đề này',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? AppTheme.darkTextPrimary
-                                          : const Color(0xFF1E1E2C),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Hãy là người đầu tiên chinh phục và ghi tên lên bảng xếp hạng!',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      color: subColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFFDC2626)),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            onPressed: _loadLeaderboard,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _entries.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.leaderboard_outlined,
+                            size: 58,
+                            color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Chưa có ai hoàn thành bộ đề này',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? AppTheme.darkTextPrimary
+                                  : const Color(0xFF1E1E2C),
                             ),
-                          )
-                        : RefreshIndicator(
-                            color: primaryPurple,
-                            onRefresh: _loadLeaderboard,
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 780),
-                                child: ListView(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                                  children: [
-                                    if (_entries.length >= 3) ...[
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 18),
-                                        child: SizedBox(
-                                          height: 196,
-                                          child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              _buildPodiumColumn(
-                                                entry: _entries[1],
-                                                place: 2,
-                                                medalColor:
-                                                    const Color(0xFF64748B),
-                                                avatarSize: 54,
-                                                pedestalHeight: 68,
-                                                isDark: isDark,
-                                              ),
-                                              _buildPodiumColumn(
-                                                entry: _entries[0],
-                                                place: 1,
-                                                medalColor: accentOrange,
-                                                avatarSize: 66,
-                                                pedestalHeight: 92,
-                                                isDark: isDark,
-                                              ),
-                                              _buildPodiumColumn(
-                                                entry: _entries[2],
-                                                place: 3,
-                                                medalColor:
-                                                    const Color(0xFFB45309),
-                                                avatarSize: 50,
-                                                pedestalHeight: 56,
-                                                isDark: isDark,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Hãy là người đầu tiên chinh phục và ghi tên lên bảng xếp hạng!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13.5, color: subColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: primaryPurple,
+                    onRefresh: _loadLeaderboard,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 780),
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                          children: [
+                            if (_entries.length >= 3) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: SizedBox(
+                                  height: 212,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      _buildPodiumColumn(
+                                        entry: _entries[1],
+                                        place: 2,
+                                        medalColor: const Color(0xFF64748B),
+                                        avatarSize: 54,
+                                        pedestalHeight: 68,
+                                        isDark: isDark,
+                                      ),
+                                      _buildPodiumColumn(
+                                        entry: _entries[0],
+                                        place: 1,
+                                        medalColor: accentOrange,
+                                        avatarSize: 66,
+                                        pedestalHeight: 92,
+                                        isDark: isDark,
+                                      ),
+                                      _buildPodiumColumn(
+                                        entry: _entries[2],
+                                        place: 3,
+                                        medalColor: const Color(0xFFB45309),
+                                        avatarSize: 50,
+                                        pedestalHeight: 56,
+                                        isDark: isDark,
                                       ),
                                     ],
-                                    _buildMyRankBanner(isDark),
-                                    ...List.generate(
-                                      _entries.length,
-                                      (idx) => _buildRankRow(
-                                        _entries[idx],
-                                        idx + 1,
-                                        isDark,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
+                            ],
+                            _buildMyRankBanner(isDark),
+                            ...List.generate(
+                              _entries.length,
+                              (idx) =>
+                                  _buildRankRow(_entries[idx], idx + 1, isDark),
                             ),
-                          ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),

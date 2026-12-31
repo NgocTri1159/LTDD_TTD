@@ -1,4 +1,3 @@
-
 /// Model ánh xạ bảng public.nguoi_dung trong Supabase.
 class UserModel {
   final String id;
@@ -57,27 +56,19 @@ class UserModel {
       'tong_diem': tongDiem,
       'trang_thai': trangThai,
       'ngay_tao': ngayTao.toIso8601String(),
-      if (capNhatLuc != null)
-        'cap_nhat_luc': capNhatLuc!.toIso8601String(),
+      if (capNhatLuc != null) 'cap_nhat_luc': capNhatLuc!.toIso8601String(),
     };
   }
 
   /// INSERT hồ sơ người dùng theo quyền cột hiện tại của Supabase.
   /// Không gửi vai_tro, điểm, trạng thái hoặc timestamp.
   Map<String, dynamic> toInsertJson() {
-    return {
-      'id': id,
-      'email': email,
-      'ho_ten': hoTen,
-    };
+    return {'id': id, 'email': email, 'ho_ten': hoTen};
   }
 
   /// UPDATE hồ sơ cá nhân theo quyền cột hiện tại của Supabase.
   Map<String, dynamic> toUpdateProfileJson() {
-    return {
-      'ho_ten': hoTen,
-      'anh_dai_dien_url': anhDaiDienUrl,
-    };
+    return {'ho_ten': hoTen, 'anh_dai_dien_url': anhDaiDienUrl};
   }
 
   UserModel copyWith({

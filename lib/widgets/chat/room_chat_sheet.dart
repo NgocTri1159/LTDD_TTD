@@ -177,18 +177,23 @@ class _RoomChatSheetState extends State<RoomChatSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? AppTheme.darkSurface : Colors.white;
     final bgSoft = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
-    final textColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final textColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
     final viewInsets = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets),
       child: Container(
-        height: MediaQuery.of(context).size.height * (widget.isInMatch ? 0.56 : 0.66),
+        height:
+            MediaQuery.of(context).size.height *
+            (widget.isInMatch ? 0.56 : 0.66),
         decoration: BoxDecoration(
           color: sheetBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -226,7 +231,9 @@ class _RoomChatSheetState extends State<RoomChatSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.isInMatch ? 'Chat trong trận' : 'Chat phòng thi',
+                          widget.isInMatch
+                              ? 'Chat trong trận'
+                              : 'Chat phòng thi',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -256,109 +263,100 @@ class _RoomChatSheetState extends State<RoomChatSheet> {
                         child: CircularProgressIndicator(color: primaryPurple),
                       )
                     : _errorMessage != null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Text(
-                                'Chưa thể tải chat phòng.\n${_errorMessage!}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: subColor, fontSize: 13),
-                              ),
-                            ),
-                          )
-                        : _messages.isEmpty
-                            ? Center(
-                                child: Text(
-                                  'Chưa có tin nhắn nào. Gửi lời chào nhé!',
-                                  style: TextStyle(color: subColor, fontSize: 13.5),
-                                ),
-                              )
-                            : ListView.builder(
-                                controller: _scrollController,
-                                padding: const EdgeInsets.all(12),
-                                itemCount: _messages.length,
-                                itemBuilder: (_, idx) {
-                                  final msg = _messages[idx];
-                                  final isMe =
-                                      msg['nguoi_gui_id']?.toString() ==
-                                          _currentUid;
-                                  final senderName =
-                                      (msg['nguoi_gui_ten'] ?? 'Người chơi')
-                                          .toString();
-                                  final timeText = _formatTime(msg['ngay_tao']);
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            'Chưa thể tải chat phòng.\n${_errorMessage!}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: subColor, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    : _messages.isEmpty
+                    ? Center(
+                        child: Text(
+                          'Chưa có tin nhắn nào. Gửi lời chào nhé!',
+                          style: TextStyle(color: subColor, fontSize: 13.5),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _messages.length,
+                        itemBuilder: (_, idx) {
+                          final msg = _messages[idx];
+                          final isMe =
+                              msg['nguoi_gui_id']?.toString() == _currentUid;
+                          final senderName =
+                              (msg['nguoi_gui_ten'] ?? 'Người chơi').toString();
+                          final timeText = _formatTime(msg['ngay_tao']);
 
-                                  return Align(
-                                    alignment: isMe
-                                        ? Alignment.centerRight
-                                        : Alignment.centerLeft,
-                                    child: Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      constraints: BoxConstraints(
-                                        maxWidth:
-                                            MediaQuery.of(context).size.width *
-                                                0.74,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isMe ? primaryPurple : sheetBg,
-                                        borderRadius: BorderRadius.only(
-                                          topLeft: const Radius.circular(14),
-                                          topRight: const Radius.circular(14),
-                                          bottomLeft:
-                                              Radius.circular(isMe ? 14 : 4),
-                                          bottomRight:
-                                              Radius.circular(isMe ? 4 : 14),
-                                        ),
-                                        border: isMe
-                                            ? null
-                                            : Border.all(color: borderColor),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: isMe
-                                            ? CrossAxisAlignment.end
-                                            : CrossAxisAlignment.start,
-                                        children: [
-                                          if (!isMe) ...[
-                                            Text(
-                                              senderName,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: primaryPurple,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                          ],
-                                          Text(
-                                            (msg['noi_dung'] ?? '').toString(),
-                                            style: TextStyle(
-                                              color: isMe
-                                                  ? Colors.white
-                                                  : textColor,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          if (timeText.isNotEmpty) ...[
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              timeText,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: isMe
-                                                    ? Colors.white70
-                                                    : subColor,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
+                          return Align(
+                            alignment: isMe
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.74,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isMe ? primaryPurple : sheetBg,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(14),
+                                  topRight: const Radius.circular(14),
+                                  bottomLeft: Radius.circular(isMe ? 14 : 4),
+                                  bottomRight: Radius.circular(isMe ? 4 : 14),
+                                ),
+                                border: isMe
+                                    ? null
+                                    : Border.all(color: borderColor),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: isMe
+                                    ? CrossAxisAlignment.end
+                                    : CrossAxisAlignment.start,
+                                children: [
+                                  if (!isMe) ...[
+                                    Text(
+                                      senderName,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: primaryPurple,
                                       ),
                                     ),
-                                  );
-                                },
+                                    const SizedBox(height: 2),
+                                  ],
+                                  Text(
+                                    (msg['noi_dung'] ?? '').toString(),
+                                    style: TextStyle(
+                                      color: isMe ? Colors.white : textColor,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  if (timeText.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      timeText,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isMe ? Colors.white70 : subColor,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ),
             // Hàng tin nhắn nhanh (rất tiện khi đang trong trận)
@@ -367,7 +365,10 @@ class _RoomChatSheetState extends State<RoomChatSheet> {
               height: 44,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 itemCount: _quickChips.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
                 itemBuilder: (_, idx) {

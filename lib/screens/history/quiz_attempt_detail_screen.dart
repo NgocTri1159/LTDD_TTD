@@ -6,10 +6,7 @@ import '../../models/quiz_attempt_model.dart';
 class QuizAttemptDetailScreen extends StatefulWidget {
   final QuizAttemptModel attempt;
 
-  const QuizAttemptDetailScreen({
-    super.key,
-    required this.attempt,
-  });
+  const QuizAttemptDetailScreen({super.key, required this.attempt});
 
   @override
   State<QuizAttemptDetailScreen> createState() =>
@@ -74,16 +71,18 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
             ? Map<String, dynamic>.from(row['cau_hoi'] as Map)
             : <String, dynamic>{};
 
-        final questionText = (questionMap['noi_dung'] ??
-                questionMap['content'] ??
-                row['noi_dung_cau_hoi'] ??
-                'Câu hỏi số ${i + 1}')
-            .toString();
+        final questionText =
+            (questionMap['noi_dung'] ??
+                    questionMap['content'] ??
+                    row['noi_dung_cau_hoi'] ??
+                    'Câu hỏi số ${i + 1}')
+                .toString();
 
-        final explanation = (questionMap['giai_thich'] ??
-                questionMap['explanation'] ??
-                row['giai_thich'])
-            ?.toString();
+        final explanation =
+            (questionMap['giai_thich'] ??
+                    questionMap['explanation'] ??
+                    row['giai_thich'])
+                ?.toString();
 
         final selectedIds = <String>{};
         if (row['dap_an_id'] != null) {
@@ -117,7 +116,8 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
           return _OptionReviewItem(
             id: id,
             content: (opt['noi_dung'] ?? opt['content'] ?? '').toString(),
-            isCorrect: opt['la_dung'] == true ||
+            isCorrect:
+                opt['la_dung'] == true ||
                 opt['la_dap_an_dung'] == true ||
                 opt['dung'] == true ||
                 opt['is_correct'] == true,
@@ -129,9 +129,12 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
             row['la_dung'] ?? row['la_cau_dung'] ?? row['dung'];
         bool isCorrect = rawRowCorrect == true;
         if (rawRowCorrect == null && options.isNotEmpty) {
-          final correctIds =
-              options.where((o) => o.isCorrect).map((o) => o.id).toSet();
-          isCorrect = selectedIds.isNotEmpty &&
+          final correctIds = options
+              .where((o) => o.isCorrect)
+              .map((o) => o.id)
+              .toSet();
+          isCorrect =
+              selectedIds.isNotEmpty &&
               selectedIds.length == correctIds.length &&
               selectedIds.containsAll(correctIds);
         }
@@ -204,12 +207,15 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
   }
 
   Widget _buildQuestionCard(_QuestionReviewItem item) {
-    final statusColor =
-        item.isCorrect ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
-    final statusBg =
-        item.isCorrect ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-    final statusLabel =
-        item.isCorrect ? 'Đúng' : (item.isSkipped ? 'Bỏ qua' : 'Sai');
+    final statusColor = item.isCorrect
+        ? const Color(0xFF16A34A)
+        : const Color(0xFFDC2626);
+    final statusBg = item.isCorrect
+        ? const Color(0xFFDCFCE7)
+        : const Color(0xFFFEE2E2);
+    final statusLabel = item.isCorrect
+        ? 'Đúng'
+        : (item.isSkipped ? 'Bỏ qua' : 'Sai');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -236,8 +242,10 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
           Row(
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: cardLavender,
                   borderRadius: BorderRadius.circular(8),
@@ -253,8 +261,10 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
               ),
               const Spacer(),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: statusBg,
                   borderRadius: BorderRadius.circular(8),
@@ -547,49 +557,55 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
                     children: [
                       Wrap(
                         spacing: 8,
-                        children: [
-                          {'key': 'all', 'label': 'Tất cả (${_items.length})'},
-                          {
-                            'key': 'correct',
-                            'label':
-                                'Đúng (${_items.where((e) => e.isCorrect).length})'
-                          },
-                          {
-                            'key': 'wrong',
-                            'label':
-                                'Sai (${_items.where((e) => !e.isCorrect).length})'
-                          },
-                        ].map((tab) {
-                          final key = tab['key']!;
-                          final selected = _filter == key;
-                          return InkWell(
-                            onTap: () => setState(() => _filter = key),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: selected ? primaryPurple : Colors.white,
+                        children:
+                            [
+                              {
+                                'key': 'all',
+                                'label': 'Tất cả (${_items.length})',
+                              },
+                              {
+                                'key': 'correct',
+                                'label':
+                                    'Đúng (${_items.where((e) => e.isCorrect).length})',
+                              },
+                              {
+                                'key': 'wrong',
+                                'label':
+                                    'Sai (${_items.where((e) => !e.isCorrect).length})',
+                              },
+                            ].map((tab) {
+                              final key = tab['key']!;
+                              final selected = _filter == key;
+                              return InkWell(
+                                onTap: () => setState(() => _filter = key),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: selected
-                                      ? primaryPurple
-                                      : const Color(0xFFDCDFF2),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? primaryPurple
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: selected
+                                          ? primaryPurple
+                                          : const Color(0xFFDCDFF2),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tab['label']!,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected ? Colors.white : darkText,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              child: Text(
-                                tab['label']!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: selected ? Colors.white : darkText,
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                              );
+                            }).toList(),
                       ),
                     ],
                   ),
@@ -602,56 +618,55 @@ class _QuizAttemptDetailScreenState extends State<QuizAttemptDetailScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: darkText),
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryPurple,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: _loadAttemptDetails,
-                                child: const Text('Thử lại'),
-                              ),
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: darkText),
                           ),
-                        ),
-                      )
-                    : Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 820),
-                          child: filtered.isEmpty
-                              ? const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(24),
-                                    child: Text(
-                                      'Chưa có dữ liệu chi tiết từng câu hỏi cho lượt làm bài này.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: mutedText,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : ListView.builder(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                                  itemCount: filtered.length,
-                                  itemBuilder: (_, idx) =>
-                                      _buildQuestionCard(filtered[idx]),
-                                ),
-                        ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryPurple,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: _loadAttemptDetails,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
                       ),
+                    ),
+                  )
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: filtered.isEmpty
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Text(
+                                  'Chưa có dữ liệu chi tiết từng câu hỏi cho lượt làm bài này.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: mutedText,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                              itemCount: filtered.length,
+                              itemBuilder: (_, idx) =>
+                                  _buildQuestionCard(filtered[idx]),
+                            ),
+                    ),
+                  ),
           ),
         ],
       ),

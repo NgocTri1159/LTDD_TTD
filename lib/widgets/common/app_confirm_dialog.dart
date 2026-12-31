@@ -46,7 +46,8 @@ class AppConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveIcon = icon ??
+    final effectiveIcon =
+        icon ??
         (isDanger ? Icons.warning_amber_rounded : Icons.help_outline_rounded);
     final iconColor = isDanger ? AppTheme.error : AppTheme.primary;
 

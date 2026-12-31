@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quizz_master/services/report_service.dart';
 
-import 'package:quizz_master/main.dart';
-
+// Kiểm thử đơn vị, không cần khởi tạo Firebase hay Supabase.
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const QuizMasterApp());
+  group('ReportModel', () {
+    test('đọc đúng dữ liệu từ JSON', () {
+      final report = ReportModel.fromJson({
+        'id': 7,
+        'loai': 'bug',
+        'tieu_de': 'Lỗi phòng Live',
+        'trang_thai': 'da_xu_ly',
+        'ngay_tao': '2026-12-31T08:00:00Z',
+      });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      expect(report.id, '7');
+      expect(report.tieuDe, 'Lỗi phòng Live');
+      expect(report.categoryLabel, 'Lỗi ứng dụng');
+      expect(report.statusLabel, 'Đã xử lý');
+      expect(report.ngayTao, DateTime.utc(2026, 12, 31, 8));
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('dùng giá trị mặc định khi thiếu dữ liệu', () {
+      final report = ReportModel.fromJson({});
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      expect(report.nguoiGuiTen, 'Người dùng');
+      expect(report.categoryLabel, 'Góp ý khác');
+      expect(report.statusLabel, 'Chờ xử lý');
+      expect(report.ngayTao, isNull);
+    });
   });
 }

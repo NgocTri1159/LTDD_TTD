@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/game_mode_engine.dart';
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
+import '../../services/room_game_sync.dart';
+import '../../widgets/chat/room_chat_sheet.dart';
 import 'quiz_review_screen.dart';
 
 class GameModePlayScreen extends StatefulWidget {
@@ -13,6 +16,11 @@ class GameModePlayScreen extends StatefulWidget {
   final String? quizTitle;
   final String? subjectName;
 
+  /// Có roomId: thi cùng người thật trong phòng
+  final String? roomId;
+  final String? roomTitle;
+  final List<Map<String, String>> roomPlayers;
+
   const GameModePlayScreen({
     super.key,
     required this.modeType,
@@ -21,6 +29,9 @@ class GameModePlayScreen extends StatefulWidget {
     this.quizId,
     this.quizTitle,
     this.subjectName,
+    this.roomId,
+    this.roomTitle,
+    this.roomPlayers = const [],
   });
 
   @override
@@ -41,15 +52,32 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
 
   int? _selectedOptionIndex;
   bool _isRevealing = false;
+  RoomGameSync? _room;
+
+  bool get _isTeamMode => widget.modeType == GameModeType.dauDoi;
 
   @override
   void initState() {
     super.initState();
+    final roomId = (widget.roomId ?? '').trim();
+    final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final inRoom = roomId.isNotEmpty && myUid.isNotEmpty;
     _engine = GameModeEngine(
       config: GameModeConfig.fromType(widget.modeType),
       rawQuestions: widget.questions,
       opponentName: widget.opponentName ?? 'Đối thủ #204',
+      simulateOpponents: !inRoom,
     );
+    if (inRoom) {
+      _room =
+          RoomGameSync(
+              roomId: roomId,
+              myUid: myUid,
+              players: widget.roomPlayers,
+            )
+            ..addListener(_onRoomChanged)
+            ..start();
+    }
     if (_engine.questions.isNotEmpty) {
       _startQuestionTimer();
     }
@@ -58,7 +86,32 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _room?.removeListener(_onRoomChanged);
+    _room?.dispose();
     super.dispose();
+  }
+
+  void _onRoomChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _reportToRoom() {
+    _room?.update(
+      score: _engine.score,
+      correct: _engine.correctCount,
+      answered: _engine.isGameOver
+          ? _engine.questions.length
+          : _engine.currentIndex,
+      finished: _engine.isGameOver,
+    );
+  }
+
+  /// Đóng hộp thoại hoặc bảng chat đang mở trên màn chơi.
+  void _closeOverlays() {
+    final route = ModalRoute.of(context);
+    if (route != null) {
+      Navigator.of(context).popUntil((r) => r == route);
+    }
   }
 
   void _startQuestionTimer() {
@@ -97,8 +150,7 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
       _isRevealing = true;
     });
 
-    final delayMs =
-        _engine.config.type == GameModeType.luyenTap ? 1600 : 1100;
+    final delayMs = _engine.config.type == GameModeType.luyenTap ? 1600 : 1100;
     await Future.delayed(Duration(milliseconds: delayMs));
     if (!mounted) return;
 
@@ -109,6 +161,7 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
         totalSeconds: _totalSeconds,
       );
     });
+    _reportToRoom();
 
     if (_engine.isGameOver) {
       _showResultDialog();
@@ -200,12 +253,15 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
 
   void _showResultDialog() {
     final mode = _engine.config;
+    final room = _room;
+    _closeOverlays();
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        scrollable: true,
         contentPadding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
         title: Row(
           children: [
@@ -221,7 +277,7 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                mode.type == GameModeType.dauTruong1vs1
+                mode.type == GameModeType.dauTruong1vs1 && room == null
                     ? _engine.duelOutcomeTitle
                     : 'Kết quả ${mode.title}',
                 style: const TextStyle(
@@ -263,12 +319,12 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
             ),
             if (mode.type == GameModeType.xepHang)
               _resultStatRow('Điểm hạng (RP)', '+${_engine.rankPoints} RP'),
-            if (mode.type == GameModeType.dauTruong1vs1)
+            if (mode.type == GameModeType.dauTruong1vs1 && room == null)
               _resultStatRow(
                 'Điểm ${_engine.opponentName}',
                 '${_engine.opponentScore} điểm',
               ),
-            if (mode.type == GameModeType.dauDoi) ...[
+            if (mode.type == GameModeType.dauDoi && room == null) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 10),
                 child: Divider(height: 1, color: Color(0xFFECEFF9)),
@@ -308,6 +364,14 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                   ),
                 );
               }),
+            ],
+            if (room != null) ...[
+              const SizedBox(height: 12),
+              // Cập nhật tiếp khi người khác chơi xong
+              ListenableBuilder(
+                listenable: room,
+                builder: (_, _) => _roomBoard(room, showOutcome: true),
+              ),
             ],
           ],
         ),
@@ -362,6 +426,85 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
     );
   }
 
+  Widget _roomBoard(RoomGameSync room, {bool showOutcome = false}) {
+    final total = _engine.questions.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showOutcome) ...[
+          Text(
+            room.outcome(teamMode: _isTeamMode),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+              color: primaryPurple,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_isTeamMode) ...[
+          Row(
+            children: [
+              for (var i = 0; i < 2; i++)
+                Expanded(
+                  child: Text(
+                    '${RoomGameSync.teamNames[i]}'
+                    '${room.me.team == i ? ' (Bạn)' : ''}: '
+                    '${room.teamScore(i)} đ',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      color: darkText,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        for (final p in room.ranking)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${p.uid == room.myUid ? 'Bạn' : p.name}'
+                    '${_isTeamMode ? ' • ${RoomGameSync.teamNames[p.team]}' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: p.uid == room.myUid
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: darkText,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  p.quit
+                      ? 'Đã rời • ${p.score} đ'
+                      : (p.finished
+                            ? 'Xong • ${p.score} đ'
+                            : '${p.answered}/$total • ${p.score} đ'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: primaryPurple,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _resultStatRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -393,8 +536,9 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
     final mode = _engine.config;
     final currentStep = _engine.currentIndex + 1;
     final totalSteps = _engine.questions.length;
-    final double quizProgress =
-        totalSteps > 0 ? (currentStep / totalSteps).clamp(0.0, 1.0) : 0.0;
+    final double quizProgress = totalSteps > 0
+        ? (currentStep / totalSteps).clamp(0.0, 1.0)
+        : 0.0;
     final double timerProgress = _totalSeconds > 0
         ? (_remainingSeconds / _totalSeconds).clamp(0.0, 1.0)
         : 1.0;
@@ -471,6 +615,23 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
+                  if (_room != null) ...[
+                    IconButton(
+                      tooltip: 'Chat phòng thi',
+                      onPressed: () => RoomChatSheet.show(
+                        context,
+                        roomId: widget.roomId!.trim(),
+                        roomTitle: widget.roomTitle ?? mode.title,
+                        isInMatch: true,
+                      ),
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   if (mode.hasTimeLimit)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -556,6 +717,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
 
   /// Banner trạng thái riêng biệt cho từng chế độ chơi
   Widget _buildModeStatusBanner() {
+    if (_room != null &&
+        (widget.modeType == GameModeType.dauTruong1vs1 || _isTeamMode)) {
+      return const SizedBox.shrink();
+    }
     switch (widget.modeType) {
       case GameModeType.chopNhoang:
         final speedBonusPercent = _totalSeconds > 0
@@ -566,8 +731,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(9),
@@ -597,8 +764,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
         );
 
       case GameModeType.trieuPhu:
-        final targetIdx = _engine.currentIndex
-            .clamp(0, GameModeEngine.milestoneLadder.length - 1);
+        final targetIdx = _engine.currentIndex.clamp(
+          0,
+          GameModeEngine.milestoneLadder.length - 1,
+        );
         final targetScore = GameModeEngine.milestoneLadder[targetIdx];
         return _bannerBox(
           child: Column(
@@ -615,8 +784,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFECFDF5),
                       borderRadius: BorderRadius.circular(8),
@@ -662,8 +833,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                         setState(() {
                           if (_engine.activateSkipQuestion()) {
                             if (_engine.isGameOver) {
+                              _reportToRoom();
                               _showResultDialog();
                             } else {
+                              _reportToRoom();
                               _startQuestionTimer();
                             }
                           }
@@ -755,8 +928,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                 const SizedBox(height: 8),
                 Container(
                   width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: bgLight,
                     borderRadius: BorderRadius.circular(10),
@@ -813,15 +988,15 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
               return Expanded(
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: isMyTeam ? const Color(0xFFEEF2FF) : bgLight,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isMyTeam
-                          ? primaryPurple
-                          : const Color(0xFFE4E7F5),
+                      color: isMyTeam ? primaryPurple : const Color(0xFFE4E7F5),
                       width: isMyTeam ? 1.4 : 1,
                     ),
                   ),
@@ -834,8 +1009,9 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                         style: TextStyle(
                           fontSize: 11.5,
                           color: isMyTeam ? primaryPurple : mutedText,
-                          fontWeight:
-                              isMyTeam ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isMyTeam
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -861,8 +1037,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3E8FF),
                   borderRadius: BorderRadius.circular(9),
@@ -887,8 +1065,10 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(9),
@@ -991,8 +1171,9 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
         side: BorderSide(
           color: disabled ? const Color(0xFFE2E8F0) : const Color(0xFFC7D2FE),
         ),
-        backgroundColor:
-            disabled ? const Color(0xFFF8FAFC) : const Color(0xFFEEF2FF),
+        backgroundColor: disabled
+            ? const Color(0xFFF8FAFC)
+            : const Color(0xFFEEF2FF),
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
@@ -1069,6 +1250,11 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildModeStatusBanner(),
+                      // 1vs1 và đấu đội trong phòng chỉ dùng bảng điểm thật
+                      if (_room != null) ...[
+                        const SizedBox(height: 10),
+                        _bannerBox(child: _roomBoard(_room!)),
+                      ],
                       const SizedBox(height: 14),
 
                       // Thẻ câu hỏi chính
@@ -1209,8 +1395,7 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: InkWell(
-                            onTap:
-                                _isRevealing ? null : () => _handleAnswer(i),
+                            onTap: _isRevealing ? null : () => _handleAnswer(i),
                             borderRadius: BorderRadius.circular(16),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
@@ -1227,8 +1412,9 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color:
-                                        primaryPurple.withValues(alpha: 0.03),
+                                    color: primaryPurple.withValues(
+                                      alpha: 0.03,
+                                    ),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -1313,9 +1499,7 @@ class _GameModePlayScreenState extends State<GameModePlayScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFBAE6FD),
-                            ),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,

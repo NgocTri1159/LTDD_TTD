@@ -190,7 +190,9 @@ class QuizService {
     try {
       // Lấy cả lượt nộp quá giờ. Lọc theo môn cần !inner để loại lượt thi môn khác.
       final filterBySubject = subjectId != null && subjectId.isNotEmpty;
-      final examJoin = filterBySubject ? 'de_thi:de_thi_id!inner(' : 'de_thi:de_thi_id(';
+      final examJoin = filterBySubject
+          ? 'de_thi:de_thi_id!inner('
+          : 'de_thi:de_thi_id(';
 
       var query = _supabase
           .from('lan_lam_bai')
@@ -297,20 +299,22 @@ class QuizService {
     try {
       final response = await _supabase
           .from('cau_hoi')
-          .select('*, dap_an(*), de_thi:de_thi_id(cong_khai, trang_thai, nguoi_tao_id)')
+          .select(
+            '*, dap_an(*), de_thi:de_thi_id(cong_khai, trang_thai, nguoi_tao_id)',
+          )
           .eq('mon_hoc_id', monHocId)
           .order('id', ascending: true);
 
       // Ẩn câu hỏi thuộc đề nháp hoặc đề riêng tư của người khác
       final uid = _currentUserId;
-      return core.List<core.Map<String, dynamic>>.from(response as core.List)
-          .where((q) {
-            final exam = q['de_thi'];
-            if (exam is! core.Map) return true;
-            return exam['nguoi_tao_id'] == uid ||
-                (exam['cong_khai'] == true && exam['trang_thai'] == 'da_xuat_ban');
-          })
-          .toList();
+      return core.List<core.Map<String, dynamic>>.from(
+        response as core.List,
+      ).where((q) {
+        final exam = q['de_thi'];
+        if (exam is! core.Map) return true;
+        return exam['nguoi_tao_id'] == uid ||
+            (exam['cong_khai'] == true && exam['trang_thai'] == 'da_xuat_ban');
+      }).toList();
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải kho câu hỏi: ${e.message}');
     } catch (e) {
@@ -365,7 +369,9 @@ class QuizService {
           .maybeSingle();
       final String? loaiCauHoiId = questionType?['id']?.toString();
       if (loaiCauHoiId == null) {
-        throw Exception('Chưa có loại câu hỏi "mot_dap_an" trong cơ sở dữ liệu.');
+        throw Exception(
+          'Chưa có loại câu hỏi "mot_dap_an" trong cơ sở dữ liệu.',
+        );
       }
 
       // 2. Tạo bản ghi trong bảng de_thi
@@ -376,7 +382,7 @@ class QuizService {
         'nguoi_tao_id': uid,
         'cong_khai': congKhai,
         'trang_thai': 'da_xuat_ban',
-        if (thoiGianGiay != null) 'thoi_gian_lam_bai_giay': thoiGianGiay,
+        'thoi_gian_lam_bai_giay': ?thoiGianGiay,
         if (anhBiaUrl != null && anhBiaUrl.trim().isNotEmpty)
           'anh_bia_url': anhBiaUrl.trim(),
       };

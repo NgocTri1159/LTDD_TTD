@@ -7,10 +7,7 @@ class ParsedVoiceMessage {
   final int durationSeconds;
   final String url;
 
-  const ParsedVoiceMessage({
-    required this.durationSeconds,
-    required this.url,
-  });
+  const ParsedVoiceMessage({required this.durationSeconds, required this.url});
 }
 
 /// Service xử lý upload & định dạng tin nhắn thoại (Voice Message).
@@ -24,10 +21,7 @@ class VoiceMessageService {
 
   static SupabaseClient get _supabase => Supabase.instance.client;
 
-  static String encode({
-    required String url,
-    required int durationSeconds,
-  }) {
+  static String encode({required String url, required int durationSeconds}) {
     final safeDuration = durationSeconds < 1 ? 1 : durationSeconds;
     return '$prefix$safeDuration|$url';
   }
@@ -68,7 +62,9 @@ class VoiceMessageService {
         '${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(999999)}';
     final filePath = 'voices/$unique.$extension';
 
-    await _supabase.storage.from(bucketName).uploadBinary(
+    await _supabase.storage
+        .from(bucketName)
+        .uploadBinary(
           filePath,
           bytes,
           fileOptions: FileOptions(

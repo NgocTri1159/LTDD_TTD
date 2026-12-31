@@ -146,7 +146,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   core.String _getDisplayName(core.Map<core.String, dynamic> user) {
-    final name = (user['ho_ten'] ?? user['ten_hien_thi'] ?? '').toString().trim();
+    final name = (user['ho_ten'] ?? user['ten_hien_thi'] ?? '')
+        .toString()
+        .trim();
     if (name.isNotEmpty) return name;
     final email = (user['email'] ?? '').toString().trim();
     if (email.contains('@')) return email.split('@').first;
@@ -234,22 +236,26 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     list.sort((a, b) {
       switch (sortBy) {
         case 'oldest':
-          final da = core.DateTime.tryParse((a['ngay_tao'] ?? '').toString()) ??
+          final da =
+              core.DateTime.tryParse((a['ngay_tao'] ?? '').toString()) ??
               core.DateTime(2000);
-          final db = core.DateTime.tryParse((b['ngay_tao'] ?? '').toString()) ??
+          final db =
+              core.DateTime.tryParse((b['ngay_tao'] ?? '').toString()) ??
               core.DateTime(2000);
           return da.compareTo(db);
         case 'level_desc':
           return _getLevel(b).compareTo(_getLevel(a));
         case 'name_asc':
-          return _getDisplayName(a)
-              .toLowerCase()
-              .compareTo(_getDisplayName(b).toLowerCase());
+          return _getDisplayName(
+            a,
+          ).toLowerCase().compareTo(_getDisplayName(b).toLowerCase());
         case 'newest':
         default:
-          final da = core.DateTime.tryParse((a['ngay_tao'] ?? '').toString()) ??
+          final da =
+              core.DateTime.tryParse((a['ngay_tao'] ?? '').toString()) ??
               core.DateTime(2000);
-          final db = core.DateTime.tryParse((b['ngay_tao'] ?? '').toString()) ??
+          final db =
+              core.DateTime.tryParse((b['ngay_tao'] ?? '').toString()) ??
               core.DateTime(2000);
           return db.compareTo(da);
       }
@@ -262,10 +268,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => UserDetailEditScreen(
-          user: user,
-          isSuperAdmin: _isSuperAdmin,
-        ),
+        builder: (_) =>
+            UserDetailEditScreen(user: user, isSuperAdmin: _isSuperAdmin),
       ),
     );
 
@@ -415,8 +419,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
     final userCount = _users.where((u) => _getRole(u) == 'user').length;
     final adminCount = _users.where((u) => _getRole(u) == 'admin').length;
-    final superAdminCount =
-        _users.where((u) => _getRole(u) == 'super_admin').length;
+    final superAdminCount = _users
+        .where((u) => _getRole(u) == 'super_admin')
+        .length;
 
     final roleItems = [
       {'key': 'all', 'label': 'Tất cả (${_users.length})'},
@@ -436,11 +441,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         'label': 'Hoạt động',
         'icon': Icons.check_circle_outline_rounded,
       },
-      {
-        'key': 'locked',
-        'label': 'Bị khóa',
-        'icon': Icons.lock_outline_rounded,
-      },
+      {'key': 'locked', 'label': 'Bị khóa', 'icon': Icons.lock_outline_rounded},
     ];
 
     return Container(
@@ -535,9 +536,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           : const Color(0xFFF8F9FD),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: selected
-                            ? activeColor
-                            : const Color(0xFFE2E6F5),
+                        color: selected ? activeColor : const Color(0xFFE2E6F5),
                       ),
                     ),
                     child: Row(
@@ -603,17 +602,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             Icon(
                               Icons.emoji_events_rounded,
                               size: 14,
-                              color: r == 'all'
-                                  ? mutedText
-                                  : _getRankColor(r),
+                              color: r == 'all' ? mutedText : _getRankColor(r),
                             ),
                             const SizedBox(width: 5),
                             Text(
                               r == 'all' ? 'Tất cả hạng' : 'Hạng $r',
                               style: TextStyle(
-                                color: r == 'all'
-                                    ? darkText
-                                    : _getRankColor(r),
+                                color: r == 'all' ? darkText : _getRankColor(r),
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -656,10 +651,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         value: 'newest',
                         child: Text('Mới nhất'),
                       ),
-                      DropdownMenuItem(
-                        value: 'oldest',
-                        child: Text('Cũ nhất'),
-                      ),
+                      DropdownMenuItem(value: 'oldest', child: Text('Cũ nhất')),
                       DropdownMenuItem(
                         value: 'level_desc',
                         child: Text('Cấp độ cao nhất'),
@@ -1169,253 +1161,243 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: Colors.red,
+                            size: 48,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(_errorMessage!, textAlign: TextAlign.center),
+                          const SizedBox(height: 14),
+                          ElevatedButton(
+                            onPressed: _loadUsers,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadUsers,
+                    color: primaryPurple,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: Colors.red,
-                                size: 48,
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final isNarrow = constraints.maxWidth < 560;
+                                  if (isNarrow) {
+                                    return Column(
+                                      children: [
+                                        Row(
+                                          children: [
+                                            _buildStatCard(
+                                              label: 'Tổng tài khoản',
+                                              count: totalCount,
+                                              icon: Icons.groups_rounded,
+                                              color: primaryPurple,
+                                              isSelected:
+                                                  roleFilter == 'all' &&
+                                                  statusFilter == 'all',
+                                              onTap: _resetFilters,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            _buildStatCard(
+                                              label: 'Hoạt động',
+                                              count: activeCount,
+                                              icon: Icons.verified_user_rounded,
+                                              color: const Color(0xFF16A34A),
+                                              isSelected:
+                                                  statusFilter == 'active',
+                                              onTap: () => setState(
+                                                () => _statusFilter =
+                                                    statusFilter == 'active'
+                                                    ? 'all'
+                                                    : 'active',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          children: [
+                                            _buildStatCard(
+                                              label: 'Bị khóa',
+                                              count: lockedCount,
+                                              icon: Icons.lock_rounded,
+                                              color: const Color(0xFFDC2626),
+                                              isSelected:
+                                                  statusFilter == 'locked',
+                                              onTap: () => setState(
+                                                () => _statusFilter =
+                                                    statusFilter == 'locked'
+                                                    ? 'all'
+                                                    : 'locked',
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            _buildStatCard(
+                                              label: 'Quản trị viên',
+                                              count: adminTotalCount,
+                                              icon: Icons
+                                                  .admin_panel_settings_rounded,
+                                              color: const Color(0xFFD97706),
+                                              isSelected: roleFilter == 'admin',
+                                              onTap: () => setState(
+                                                () => _roleFilter =
+                                                    roleFilter == 'admin'
+                                                    ? 'all'
+                                                    : 'admin',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  }
+
+                                  return Row(
+                                    children: [
+                                      _buildStatCard(
+                                        label: 'Tổng tài khoản',
+                                        count: totalCount,
+                                        icon: Icons.groups_rounded,
+                                        color: primaryPurple,
+                                        isSelected:
+                                            roleFilter == 'all' &&
+                                            statusFilter == 'all',
+                                        onTap: _resetFilters,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      _buildStatCard(
+                                        label: 'Hoạt động',
+                                        count: activeCount,
+                                        icon: Icons.verified_user_rounded,
+                                        color: const Color(0xFF16A34A),
+                                        isSelected: statusFilter == 'active',
+                                        onTap: () => setState(
+                                          () => _statusFilter =
+                                              statusFilter == 'active'
+                                              ? 'all'
+                                              : 'active',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      _buildStatCard(
+                                        label: 'Bị khóa',
+                                        count: lockedCount,
+                                        icon: Icons.lock_rounded,
+                                        color: const Color(0xFFDC2626),
+                                        isSelected: statusFilter == 'locked',
+                                        onTap: () => setState(
+                                          () => _statusFilter =
+                                              statusFilter == 'locked'
+                                              ? 'all'
+                                              : 'locked',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      _buildStatCard(
+                                        label: 'Quản trị viên',
+                                        count: adminTotalCount,
+                                        icon:
+                                            Icons.admin_panel_settings_rounded,
+                                        color: const Color(0xFFD97706),
+                                        isSelected: roleFilter == 'admin',
+                                        onTap: () => setState(
+                                          () => _roleFilter =
+                                              roleFilter == 'admin'
+                                              ? 'all'
+                                              : 'admin',
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                              ),
+                              const SizedBox(height: 12),
+                              _buildFilterPanel(filtered.length),
                               const SizedBox(height: 14),
-                              ElevatedButton(
-                                onPressed: _loadUsers,
-                                child: const Text('Thử lại'),
-                              ),
+                              if (filtered.isEmpty)
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 42,
+                                    horizontal: 20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4E7F5),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      const Icon(
+                                        Icons.person_search_rounded,
+                                        size: 46,
+                                        color: Color(0xFFA5B4FC),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      const Text(
+                                        'Không tìm thấy tài khoản phù hợp',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: darkText,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: mutedText,
+                                        ),
+                                      ),
+                                      if (_hasActiveFilters) ...[
+                                        const SizedBox(height: 14),
+                                        ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: primaryPurple,
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                          ),
+                                          onPressed: _resetFilters,
+                                          icon: const Icon(
+                                            Icons.refresh_rounded,
+                                            size: 18,
+                                          ),
+                                          label: const Text('Xóa bộ lọc'),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                )
+                              else
+                                ...filtered.map(_buildUserCard),
                             ],
                           ),
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadUsers,
-                        color: primaryPurple,
-                        child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 820),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      final isNarrow =
-                                          constraints.maxWidth < 560;
-                                      if (isNarrow) {
-                                        return Column(
-                                          children: [
-                                            Row(
-                                              children: [
-                                                _buildStatCard(
-                                                  label: 'Tổng tài khoản',
-                                                  count: totalCount,
-                                                  icon: Icons.groups_rounded,
-                                                  color: primaryPurple,
-                                                  isSelected:
-                                                      roleFilter == 'all' &&
-                                                          statusFilter == 'all',
-                                                  onTap: _resetFilters,
-                                                ),
-                                                const SizedBox(width: 10),
-                                                _buildStatCard(
-                                                  label: 'Hoạt động',
-                                                  count: activeCount,
-                                                  icon: Icons
-                                                      .verified_user_rounded,
-                                                  color:
-                                                      const Color(0xFF16A34A),
-                                                  isSelected:
-                                                      statusFilter == 'active',
-                                                  onTap: () => setState(
-                                                    () => _statusFilter =
-                                                        statusFilter == 'active'
-                                                            ? 'all'
-                                                            : 'active',
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 10),
-                                            Row(
-                                              children: [
-                                                _buildStatCard(
-                                                  label: 'Bị khóa',
-                                                  count: lockedCount,
-                                                  icon: Icons.lock_rounded,
-                                                  color:
-                                                      const Color(0xFFDC2626),
-                                                  isSelected:
-                                                      statusFilter == 'locked',
-                                                  onTap: () => setState(
-                                                    () => _statusFilter =
-                                                        statusFilter == 'locked'
-                                                            ? 'all'
-                                                            : 'locked',
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 10),
-                                                _buildStatCard(
-                                                  label: 'Quản trị viên',
-                                                  count: adminTotalCount,
-                                                  icon: Icons
-                                                      .admin_panel_settings_rounded,
-                                                  color:
-                                                      const Color(0xFFD97706),
-                                                  isSelected:
-                                                      roleFilter == 'admin',
-                                                  onTap: () => setState(
-                                                    () => _roleFilter =
-                                                        roleFilter == 'admin'
-                                                            ? 'all'
-                                                            : 'admin',
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        );
-                                      }
-
-                                      return Row(
-                                        children: [
-                                          _buildStatCard(
-                                            label: 'Tổng tài khoản',
-                                            count: totalCount,
-                                            icon: Icons.groups_rounded,
-                                            color: primaryPurple,
-                                            isSelected: roleFilter == 'all' &&
-                                                statusFilter == 'all',
-                                            onTap: _resetFilters,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          _buildStatCard(
-                                            label: 'Hoạt động',
-                                            count: activeCount,
-                                            icon: Icons.verified_user_rounded,
-                                            color: const Color(0xFF16A34A),
-                                            isSelected:
-                                                statusFilter == 'active',
-                                            onTap: () => setState(
-                                              () => _statusFilter =
-                                                  statusFilter == 'active'
-                                                      ? 'all'
-                                                      : 'active',
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          _buildStatCard(
-                                            label: 'Bị khóa',
-                                            count: lockedCount,
-                                            icon: Icons.lock_rounded,
-                                            color: const Color(0xFFDC2626),
-                                            isSelected:
-                                                statusFilter == 'locked',
-                                            onTap: () => setState(
-                                              () => _statusFilter =
-                                                  statusFilter == 'locked'
-                                                      ? 'all'
-                                                      : 'locked',
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          _buildStatCard(
-                                            label: 'Quản trị viên',
-                                            count: adminTotalCount,
-                                            icon: Icons
-                                                .admin_panel_settings_rounded,
-                                            color: const Color(0xFFD97706),
-                                            isSelected: roleFilter == 'admin',
-                                            onTap: () => setState(
-                                              () => _roleFilter =
-                                                  roleFilter == 'admin'
-                                                      ? 'all'
-                                                      : 'admin',
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _buildFilterPanel(filtered.length),
-                                  const SizedBox(height: 14),
-                                  if (filtered.isEmpty)
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 42,
-                                        horizontal: 20,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: const Color(0xFFE4E7F5),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          const Icon(
-                                            Icons.person_search_rounded,
-                                            size: 46,
-                                            color: Color(0xFFA5B4FC),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          const Text(
-                                            'Không tìm thấy tài khoản phù hợp',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800,
-                                              color: darkText,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          const Text(
-                                            'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: mutedText,
-                                            ),
-                                          ),
-                                          if (_hasActiveFilters) ...[
-                                            const SizedBox(height: 14),
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: primaryPurple,
-                                                foregroundColor: Colors.white,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                              ),
-                                              onPressed: _resetFilters,
-                                              icon: const Icon(
-                                                Icons.refresh_rounded,
-                                                size: 18,
-                                              ),
-                                              label: const Text('Xóa bộ lọc'),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    )
-                                  else
-                                    ...filtered.map(_buildUserCard),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                       ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -1480,9 +1462,7 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
     super.initState();
     final u = widget.user;
 
-    _avatarUrl = (u['anh_dai_dien'] ?? u['avatar_url'] ?? '')
-        .toString()
-        .trim();
+    _avatarUrl = (u['anh_dai_dien'] ?? u['avatar_url'] ?? '').toString().trim();
 
     final rawName = (u['ho_ten'] ?? u['ten_hien_thi'] ?? '').toString().trim();
     _nameController = TextEditingController(
@@ -1498,16 +1478,16 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
     _bioController = TextEditingController(text: rawBio);
 
     final role = (u['vai_tro'] ?? u['role'] ?? 'user').toString().toLowerCase();
-    _selectedRole =
-        (role == 'admin' || role == 'super_admin' || role == 'user')
-            ? role
-            : 'user';
+    _selectedRole = (role == 'admin' || role == 'super_admin' || role == 'user')
+        ? role
+        : 'user';
 
     final rawRank = u['hang'] ?? u['xep_hang'] ?? u['rank'] ?? 'Đồng';
     _selectedRank = normalizeRankDisplay(rawRank);
 
     final status = (u['trang_thai'] ?? 'active').toString().toLowerCase();
-    _isLocked = status == 'locked' || status == 'blocked' || u['bi_khoa'] == true;
+    _isLocked =
+        status == 'locked' || status == 'blocked' || u['bi_khoa'] == true;
   }
 
   @override
@@ -1588,7 +1568,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
       }
     }
 
-    throw core.Exception('Không có cột dữ liệu hợp lệ để cập nhật trên bảng nguoi_dung.');
+    throw core.Exception(
+      'Không có cột dữ liệu hợp lệ để cập nhật trên bảng nguoi_dung.',
+    );
   }
 
   Future<void> _pickAndUploadAvatar() async {
@@ -1617,12 +1599,10 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
         mimeType: mimeType,
       );
 
-      final newUrl = (uploaded['url'] ??
-              uploaded['publicUrl'] ??
-              uploaded['path'] ??
-              '')
-          .toString()
-          .trim();
+      final newUrl =
+          (uploaded['url'] ?? uploaded['publicUrl'] ?? uploaded['path'] ?? '')
+              .toString()
+              .trim();
 
       if (newUrl.isEmpty) {
         throw core.Exception('Không nhận được đường dẫn ảnh sau khi tải lên.');
@@ -1636,7 +1616,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đã tải ảnh đại diện lên. Bấm "Lưu thay đổi" để áp dụng.'),
+          content: Text(
+            'Đã tải ảnh đại diện lên. Bấm "Lưu thay đổi" để áp dụng.',
+          ),
           backgroundColor: primaryPurple,
         ),
       );
@@ -1742,10 +1724,7 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                 setState(() => _avatarUrl = '');
                 Navigator.pop(ctx);
               },
-              child: const Text(
-                'Xóa ảnh',
-                style: TextStyle(color: Colors.red),
-              ),
+              child: const Text('Xóa ảnh', style: TextStyle(color: Colors.red)),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -1785,8 +1764,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
           children: [
             Icon(
               nextLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-              color:
-                  nextLocked ? const Color(0xFFD97706) : const Color(0xFF2E9E5B),
+              color: nextLocked
+                  ? const Color(0xFFD97706)
+                  : const Color(0xFF2E9E5B),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -1809,8 +1789,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  nextLocked ? const Color(0xFFD97706) : const Color(0xFF2E9E5B),
+              backgroundColor: nextLocked
+                  ? const Color(0xFFD97706)
+                  : const Color(0xFF2E9E5B),
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
@@ -1855,8 +1836,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                 ? 'Đã khóa tài khoản thành công.'
                 : 'Đã mở khóa tài khoản thành công.',
           ),
-          backgroundColor:
-              nextLocked ? const Color(0xFFD97706) : const Color(0xFF2E9E5B),
+          backgroundColor: nextLocked
+              ? const Color(0xFFD97706)
+              : const Color(0xFF2E9E5B),
         ),
       );
     } on PostgrestException catch (e) {
@@ -1914,8 +1896,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
       }
 
       // Chỉ Super Admin mới được phép thay đổi vai trò (và không đổi Super Admin khác)
-      final originalRole =
-          (u['vai_tro'] ?? u['role'] ?? 'user').toString().toLowerCase();
+      final originalRole = (u['vai_tro'] ?? u['role'] ?? 'user')
+          .toString()
+          .toLowerCase();
       if (widget.isSuperAdmin &&
           originalRole != 'super_admin' &&
           _selectedRole != originalRole) {
@@ -2048,7 +2031,8 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
       }
 
       final firebaseDeleted = data['firebaseDeleted'] != false;
-      final message = data['message']?.toString() ??
+      final message =
+          data['message']?.toString() ??
           'Đã xóa tài khoản khỏi Supabase và Firebase Auth.';
 
       if (!mounted) return;
@@ -2226,8 +2210,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                       ),
                                       borderRadius: BorderRadius.circular(24),
                                       border: Border.all(
-                                        color:
-                                            primaryPurple.withValues(alpha: 0.3),
+                                        color: primaryPurple.withValues(
+                                          alpha: 0.3,
+                                        ),
                                         width: 2,
                                       ),
                                     ),
@@ -2241,23 +2226,23 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                               ),
                                             )
                                           : (_avatarUrl.isNotEmpty
-                                              ? Image.network(
-                                                  _avatarUrl,
-                                                  width: 96,
-                                                  height: 96,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, _, _) =>
-                                                      const Icon(
+                                                ? Image.network(
+                                                    _avatarUrl,
+                                                    width: 96,
+                                                    height: 96,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, _, _) =>
+                                                        const Icon(
+                                                          Icons.person_rounded,
+                                                          size: 46,
+                                                          color: primaryPurple,
+                                                        ),
+                                                  )
+                                                : const Icon(
                                                     Icons.person_rounded,
                                                     size: 46,
                                                     color: primaryPurple,
-                                                  ),
-                                                )
-                                              : const Icon(
-                                                  Icons.person_rounded,
-                                                  size: 46,
-                                                  color: primaryPurple,
-                                                )),
+                                                  )),
                                     ),
                                   ),
                                   Positioned(
@@ -2432,10 +2417,12 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: fieldFill,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border:
-                                              Border.all(color: fieldBorder),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          border: Border.all(
+                                            color: fieldBorder,
+                                          ),
                                         ),
                                         child: Text(
                                           createdAtText,
@@ -2465,10 +2452,12 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: fieldFill,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border:
-                                              Border.all(color: fieldBorder),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          border: Border.all(
+                                            color: fieldBorder,
+                                          ),
                                         ),
                                         child: DropdownButtonHideUnderline(
                                           child: DropdownButton<core.String>(
@@ -2478,13 +2467,15 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                               widget.isSuperAdmin &&
                                                       !isTargetSuperAdmin
                                                   ? Icons
-                                                      .keyboard_arrow_down_rounded
+                                                        .keyboard_arrow_down_rounded
                                                   : Icons.lock_outline_rounded,
-                                              size: widget.isSuperAdmin &&
+                                              size:
+                                                  widget.isSuperAdmin &&
                                                       !isTargetSuperAdmin
                                                   ? 22
                                                   : 17,
-                                              color: widget.isSuperAdmin &&
+                                              color:
+                                                  widget.isSuperAdmin &&
                                                       !isTargetSuperAdmin
                                                   ? primaryPurple
                                                   : mutedText,
@@ -2509,7 +2500,8 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                                   child: Text('Super Admin'),
                                                 ),
                                             ],
-                                            onChanged: (!widget.isSuperAdmin ||
+                                            onChanged:
+                                                (!widget.isSuperAdmin ||
                                                     isTargetSuperAdmin)
                                                 ? null
                                                 : (val) {
@@ -2583,10 +2575,12 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: fieldFill,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border:
-                                              Border.all(color: fieldBorder),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          border: Border.all(
+                                            color: fieldBorder,
+                                          ),
                                         ),
                                         child: DropdownButtonHideUnderline(
                                           child: DropdownButton<core.String>(
@@ -2672,8 +2666,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            onPressed:
-                                _isTogglingLock ? null : _toggleLockAccount,
+                            onPressed: _isTogglingLock
+                                ? null
+                                : _toggleLockAccount,
                             icon: _isTogglingLock
                                 ? SizedBox(
                                     width: 18,
@@ -2758,8 +2753,9 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                   backgroundColor: primaryPurple,
                                   foregroundColor: Colors.white,
                                   elevation: 2,
-                                  shadowColor:
-                                      primaryPurple.withValues(alpha: 0.35),
+                                  shadowColor: primaryPurple.withValues(
+                                    alpha: 0.35,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
                                   ),
@@ -2774,10 +2770,7 @@ class _UserDetailEditScreenState extends State<UserDetailEditScreen> {
                                           color: Colors.white,
                                         ),
                                       )
-                                    : const Icon(
-                                        Icons.save_rounded,
-                                        size: 20,
-                                      ),
+                                    : const Icon(Icons.save_rounded, size: 20),
                                 label: const Text(
                                   'Lưu thay đổi',
                                   style: TextStyle(

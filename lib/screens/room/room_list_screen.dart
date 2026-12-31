@@ -54,10 +54,7 @@ class _RoomListScreenState extends State<RoomListScreen> {
   }
 
   core.Future<void> _initData() async {
-    await core.Future.wait([
-      _fetchGameModes(),
-      _fetchWaitingRooms(),
-    ]);
+    await core.Future.wait([_fetchGameModes(), _fetchWaitingRooms()]);
     _subscribeRealtime();
   }
 
@@ -70,8 +67,9 @@ class _RoomListScreenState extends State<RoomListScreen> {
 
       if (!mounted) return;
       setState(() {
-        _gameModes =
-            core.List<core.Map<String, dynamic>>.from(res as core.List);
+        _gameModes = core.List<core.Map<String, dynamic>>.from(
+          res as core.List,
+        );
       });
     } catch (e) {
       debugPrint('FETCH MODES ERROR: $e');
@@ -94,8 +92,7 @@ class _RoomListScreenState extends State<RoomListScreen> {
 
       if (!mounted) return;
       setState(() {
-        _allRooms =
-            core.List<core.Map<String, dynamic>>.from(res as core.List);
+        _allRooms = core.List<core.Map<String, dynamic>>.from(res as core.List);
         _isLoading = false;
       });
     } catch (e) {
@@ -150,7 +147,8 @@ class _RoomListScreenState extends State<RoomListScreen> {
         final subjectName = _getSubjectName(room).toLowerCase();
         final hostName = _getHostName(room).toLowerCase();
 
-        final match = code.contains(q) ||
+        final match =
+            code.contains(q) ||
             examTitle.contains(q) ||
             subjectName.contains(q) ||
             hostName.contains(q);
@@ -205,8 +203,7 @@ class _RoomListScreenState extends State<RoomListScreen> {
   String _getHostName(core.Map<String, dynamic> room) {
     final host = room['chu_phong'];
     if (host is core.Map) {
-      final name =
-          (host['ten_hien_thi'] ?? host['ho_ten'])?.toString().trim();
+      final name = (host['ten_hien_thi'] ?? host['ho_ten'])?.toString().trim();
       if (name != null && name.isNotEmpty) return name;
 
       final email = host['email']?.toString().trim();
@@ -222,7 +219,8 @@ class _RoomListScreenState extends State<RoomListScreen> {
     final currentCount = _getCurrentCount(room);
     final maxPlayers = _getMaxPlayers(room);
     final members = room['thanh_vien_phong'];
-    final alreadyInRoom = members is core.List &&
+    final alreadyInRoom =
+        members is core.List &&
         members.any((m) => m['nguoi_dung_id']?.toString() == _currentUid);
 
     if (!alreadyInRoom && currentCount >= maxPlayers) {
@@ -291,7 +289,10 @@ class _RoomListScreenState extends State<RoomListScreen> {
           .maybeSingle();
 
       if (room == null) {
-        _showSnack('Không tìm thấy phòng đang chờ với mã "$code".', isError: true);
+        _showSnack(
+          'Không tìm thấy phòng đang chờ với mã "$code".',
+          isError: true,
+        );
         return;
       }
 
@@ -331,8 +332,10 @@ class _RoomListScreenState extends State<RoomListScreen> {
                 hintText: 'Nhập mật khẩu phòng...',
                 filled: true,
                 fillColor: bgSoft,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -548,8 +551,7 @@ class _RoomListScreenState extends State<RoomListScreen> {
   @override
   Widget build(BuildContext context) {
     final rooms = _filteredRooms;
-    final hasActiveFilter =
-        _selectedModeId != null || _privacyFilter != 'all';
+    final hasActiveFilter = _selectedModeId != null || _privacyFilter != 'all';
 
     return Scaffold(
       backgroundColor: bgSoft,
@@ -768,8 +770,12 @@ class _RoomListScreenState extends State<RoomListScreen> {
                                   ],
                                 )
                               : ListView.separated(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 2, 16, 24),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    2,
+                                    16,
+                                    24,
+                                  ),
                                   itemCount: rooms.length,
                                   separatorBuilder: (_, _) =>
                                       const SizedBox(height: 12),
@@ -977,10 +983,7 @@ class _RoomListScreenState extends State<RoomListScreen> {
           ),
           TextSpan(
             text: value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w500,
-              color: subText,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w500, color: subText),
           ),
         ],
       ),

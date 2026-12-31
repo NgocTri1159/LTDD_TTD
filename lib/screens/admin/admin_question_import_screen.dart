@@ -91,8 +91,9 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isError ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+        backgroundColor: isError
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF16A34A),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -190,8 +191,10 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
 
       for (final q in _parsedQuestions) {
         try {
-          final difficulty =
-              (q['muc_do'] ?? 'trung_binh').toString().trim().toLowerCase();
+          final difficulty = (q['muc_do'] ?? 'trung_binh')
+              .toString()
+              .trim()
+              .toLowerCase();
           final payload = <String, dynamic>{
             'mon_hoc_id': _selectedSubjectId,
             'noi_dung': q['noi_dung'].toString().trim(),
@@ -355,9 +358,9 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
                                       ),
                                       contentPadding:
                                           const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 12,
-                                      ),
+                                            horizontal: 12,
+                                            vertical: 12,
+                                          ),
                                     ),
                                     items: _subjects
                                         .map(
@@ -424,8 +427,9 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: ElevatedButton.icon(
-                                    onPressed:
-                                        _isImporting ? null : _importQuestions,
+                                    onPressed: _isImporting
+                                        ? null
+                                        : _importQuestions,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: primaryPurple,
                                       foregroundColor: Colors.white,
@@ -496,8 +500,9 @@ class _AdminQuestionImportScreenState extends State<AdminQuestionImportScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
-                              border:
-                                  Border.all(color: const Color(0xFFE4E7F5)),
+                              border: Border.all(
+                                color: const Color(0xFFE4E7F5),
+                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

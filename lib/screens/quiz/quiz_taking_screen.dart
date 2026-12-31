@@ -98,10 +98,10 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
           },
         )
         .subscribe((status, _) {
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        _broadcastMyProgress();
-      }
-    });
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            _broadcastMyProgress();
+          }
+        });
   }
 
   void _broadcastMyProgress({bool finished = false, bool left = false}) {
@@ -316,8 +316,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
         final selectedIds = _selectedAnswers[q.id]?.toList() ?? <String>[];
         return {
           'cau_hoi_id': q.id,
-          'dap_an_da_chon':
-              selectedIds.map((id) => {'dap_an_id': id}).toList(),
+          'dap_an_da_chon': selectedIds.map((id) => {'dap_an_id': id}).toList(),
         };
       }).toList();
 
@@ -334,6 +333,13 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
       if (!mounted) return;
       _hasSubmitted = true;
       _broadcastMyProgress(finished: true);
+
+      // Đóng hộp thoại hoặc bảng đang mở (ví dụ hết giờ lúc đang hỏi nộp bài)
+      // để màn kết quả thay đúng màn làm bài
+      final quizRoute = ModalRoute.of(context);
+      if (quizRoute != null) {
+        Navigator.of(context).popUntil((route) => route == quizRoute);
+      }
 
       Navigator.pushReplacement(
         context,
@@ -413,8 +419,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
   void _showQuestionGrid() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? AppTheme.darkSurface : Colors.white;
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE4E7F5);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE4E7F5);
     final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
     final softBg = isDark ? AppTheme.darkBackground : const Color(0xFFF1F4FC);
     final pillBg = isDark
@@ -485,11 +492,11 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                     shrinkWrap: true,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 5,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 1.25,
-                    ),
+                          crossAxisCount: 5,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1.25,
+                        ),
                     itemCount: _questions.length,
                     itemBuilder: (context, index) {
                       final qId = _questions[index].id;
@@ -649,9 +656,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                 ),
                               ),
                               child: Text(
-                                _unreadRoomChat > 9
-                                    ? '9+'
-                                    : '$_unreadRoomChat',
+                                _unreadRoomChat > 9 ? '9+' : '$_unreadRoomChat',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 9.5,
@@ -732,11 +737,14 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
     final opp = _opponentProgress.values.first;
     final oppName = (opp['name'] ?? 'Đối thủ').toString();
     final oppAnswered = (opp['answeredCount'] as num?)?.toInt() ?? 0;
-    final oppTotal = (opp['totalQuestions'] as num?)?.toInt() ??
+    final oppTotal =
+        (opp['totalQuestions'] as num?)?.toInt() ??
         (_questions.isNotEmpty ? _questions.length : 1);
     final oppFinished = opp['finished'] == true;
     final oppLeft = opp['left'] == true;
-    final oppRatio = oppTotal > 0 ? (oppAnswered / oppTotal).clamp(0.0, 1.0) : 0.0;
+    final oppRatio = oppTotal > 0
+        ? (oppAnswered / oppTotal).clamp(0.0, 1.0)
+        : 0.0;
 
     final Color accentColor = oppLeft
         ? const Color(0xFFEF4444)
@@ -744,8 +752,8 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
     final String statusText = oppLeft
         ? 'Đã rời trận'
         : (oppFinished
-            ? 'Đã nộp bài ($oppAnswered/$oppTotal)'
-            : 'Đã chọn $oppAnswered/$oppTotal câu');
+              ? 'Đã nộp bài ($oppAnswered/$oppTotal)'
+              : 'Đã chọn $oppAnswered/$oppTotal câu');
 
     return Container(
       width: double.infinity,
@@ -767,8 +775,8 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                 oppLeft
                     ? Icons.person_off_rounded
                     : (oppFinished
-                        ? Icons.check_circle_rounded
-                        : Icons.sports_kabaddi_rounded),
+                          ? Icons.check_circle_rounded
+                          : Icons.sports_kabaddi_rounded),
                 size: 16,
                 color: accentColor,
               ),
@@ -821,16 +829,18 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : bgLight;
     final surfaceBg = isDark ? AppTheme.darkSurface : Colors.white;
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE4E7F5);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE4E7F5);
     final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
     final subColor = isDark ? AppTheme.darkTextSecondary : mutedText;
     final selectedBg = isDark
         ? primaryPurple.withValues(alpha: 0.22)
         : const Color(0xFFEEF2FF);
     final pillBg = isDark ? AppTheme.darkBackground : const Color(0xFFF1F4FC);
-    final buttonBorder =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFD5DCF2);
+    final buttonBorder = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFD5DCF2);
 
     if (_isLoading) {
       return Scaffold(
@@ -843,10 +853,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
               const SizedBox(height: 16),
               Text(
                 'Đang chuẩn bị đề thi...',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w700, color: textColor),
               ),
             ],
           ),
@@ -868,7 +875,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                   end: Alignment.bottomRight,
                   colors: [primaryPurple, darkPurple],
                 ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
               ),
               child: Row(
                 children: [
@@ -1066,9 +1075,11 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                           ),
                                           const Spacer(),
                                           ValueListenableBuilder<
-                                              List<QuestionModel>>(
+                                            List<QuestionModel>
+                                          >(
                                             valueListenable: BookmarkService
-                                                .instance.bookmarksNotifier,
+                                                .instance
+                                                .bookmarksNotifier,
                                             builder: (_, _, _) {
                                               final saved = BookmarkService
                                                   .instance
@@ -1090,7 +1101,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                                   saved
                                                       ? Icons.bookmark_rounded
                                                       : Icons
-                                                          .bookmark_border_rounded,
+                                                            .bookmark_border_rounded,
                                                   size: 21,
                                                   color: saved
                                                       ? const Color(0xFFF59E0B)
@@ -1123,10 +1134,12 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: selectedBg,
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border:
-                                                Border.all(color: borderColor),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: borderColor,
+                                            ),
                                           ),
                                           child: VoiceMessageBubble(
                                             key: ValueKey(
@@ -1151,8 +1164,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                               .isNotEmpty) ...[
                                         const SizedBox(height: 14),
                                         ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           child: Container(
                                             width: double.infinity,
                                             color: pageBg,
@@ -1174,8 +1188,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                 // Danh sách đáp án
                                 ...List.generate(answers.length, (optIndex) {
                                   final answer = answers[optIndex];
-                                  final isSelected =
-                                      selectedSet.contains(answer.id);
+                                  final isSelected = selectedSet.contains(
+                                    answer.id,
+                                  );
                                   final label = optIndex < _optionLabels.length
                                       ? _optionLabels[optIndex]
                                       : '${optIndex + 1}';
@@ -1186,15 +1201,16 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                       onTap: () {
                                         setState(() {
                                           _selectedAnswers[question.id] = {
-                                            answer.id
+                                            answer.id,
                                           };
                                         });
                                         _broadcastMyProgress();
                                       },
                                       borderRadius: BorderRadius.circular(16),
                                       child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 160),
+                                        duration: const Duration(
+                                          milliseconds: 160,
+                                        ),
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 15,
                                           vertical: 14,
@@ -1203,13 +1219,14 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                           color: isSelected
                                               ? selectedBg
                                               : surfaceBg,
-                                          borderRadius:
-                                              BorderRadius.circular(16),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
                                           border: Border.all(
                                             color: isSelected
                                                 ? (isDark
-                                                    ? AppTheme.primaryLight
-                                                    : primaryPurple)
+                                                      ? AppTheme.primaryLight
+                                                      : primaryPurple)
                                                 : borderColor,
                                             width: isSelected ? 1.8 : 1.1,
                                           ),
@@ -1241,8 +1258,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                                                   color: isSelected
                                                       ? Colors.white
                                                       : (isDark
-                                                          ? AppTheme.primaryLight
-                                                          : primaryPurple),
+                                                            ? AppTheme
+                                                                  .primaryLight
+                                                            : primaryPurple),
                                                   fontWeight: FontWeight.w800,
                                                   fontSize: 13.5,
                                                 ),
@@ -1301,9 +1319,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: surfaceBg,
-            border: Border(
-              top: BorderSide(color: borderColor),
-            ),
+            border: Border(top: BorderSide(color: borderColor)),
             boxShadow: [
               BoxShadow(
                 color: primaryPurple.withValues(alpha: isDark ? 0.08 : 0.05),
@@ -1331,9 +1347,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> {
                         ),
                         onPressed: _currentIndex > 0
                             ? () => _pageController.previousPage(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeInOut,
-                                )
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeInOut,
+                              )
                             : null,
                         icon: const Icon(Icons.arrow_back_rounded, size: 18),
                         label: const Text(

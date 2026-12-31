@@ -40,16 +40,10 @@ Widget _buildSmartImage(
     }
   }
 
-  return Image.network(
-    trimmed,
-    fit: fit,
-    errorBuilder: (_, _, _) => fallback,
-  );
+  return Image.network(trimmed, fit: fit, errorBuilder: (_, _, _) => fallback);
 }
 
-Future<core.String?> _pickAndUploadImage({
-  required core.String folder,
-}) async {
+Future<core.String?> _pickAndUploadImage({required core.String folder}) async {
   final picker = ImagePicker();
   final XFile? picked = await picker.pickImage(
     source: ImageSource.gallery,
@@ -65,18 +59,16 @@ Future<core.String?> _pickAndUploadImage({
       ? picked.name.split('.').last.toLowerCase()
       : 'jpg';
   final mimeExt = ext == 'jpg' ? 'jpeg' : ext;
-  final fileName =
-      '$folder/${core.DateTime.now().millisecondsSinceEpoch}.$ext';
+  final fileName = '$folder/${core.DateTime.now().millisecondsSinceEpoch}.$ext';
 
   try {
     final supabase = Supabase.instance.client;
-    await supabase.storage.from('quiz_images').uploadBinary(
+    await supabase.storage
+        .from('quiz_images')
+        .uploadBinary(
           fileName,
           bytes,
-          fileOptions: FileOptions(
-            contentType: 'image/$mimeExt',
-            upsert: true,
-          ),
+          fileOptions: FileOptions(contentType: 'image/$mimeExt', upsert: true),
         );
     return supabase.storage.from('quiz_images').getPublicUrl(fileName);
   } catch (_) {
@@ -231,8 +223,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
     core.List<core.Map<core.String, dynamic>> bankQuestions = [];
 
     try {
-      bankQuestions =
-          await QuizService.getQuestionsBySubject(_selectedSubjectId!);
+      bankQuestions = await QuizService.getQuestionsBySubject(
+        _selectedSubjectId!,
+      );
     } catch (e) {
       if (mounted) {
         _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
@@ -301,8 +294,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                   selectedIds.clear();
                                 } else {
                                   selectedIds.addAll(
-                                    bankQuestions
-                                        .map((e) => e['id'].toString()),
+                                    bankQuestions.map(
+                                      (e) => e['id'].toString(),
+                                    ),
                                   );
                                 }
                               });
@@ -398,12 +392,13 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                               Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFE8F5E9),
+                                                  color: const Color(
+                                                    0xFFE8F5E9,
+                                                  ),
                                                   borderRadius:
                                                       BorderRadius.circular(8),
                                                 ),
@@ -456,8 +451,11 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                               ? null
                               : () {
                                   final chosen = bankQuestions
-                                      .where((q) => selectedIds
-                                          .contains(q['id'].toString()))
+                                      .where(
+                                        (q) => selectedIds.contains(
+                                          q['id'].toString(),
+                                        ),
+                                      )
                                       .toList();
                                   _importSelectedBankQuestions(chosen);
                                   Navigator.pop(ctx);
@@ -503,7 +501,8 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
         for (final ans in rawAnswers) {
           if (ans is core.Map) {
             final text = ans['noi_dung']?.toString() ?? '';
-            final isRight = ans['la_dung'] == true ||
+            final isRight =
+                ans['la_dung'] == true ||
                 ans['la_dap_an_dung'] == true ||
                 ans['is_correct'] == true ||
                 ans['dung_sai'] == true ||
@@ -606,8 +605,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -1036,8 +1036,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           border: Border.all(
                                             color: const Color(0xFFE1E4F5),
                                           ),
@@ -1047,13 +1048,15 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                             value: _selectedSubjectId,
                                             isExpanded: true,
                                             items: _subjects.map((sub) {
-                                              final label = (sub['ten_mon'] ??
-                                                      sub['ten_mon_hoc'] ??
-                                                      sub['ten'] ??
-                                                      '')
-                                                  .toString();
+                                              final label =
+                                                  (sub['ten_mon'] ??
+                                                          sub['ten_mon_hoc'] ??
+                                                          sub['ten'] ??
+                                                          '')
+                                                      .toString();
                                               return DropdownMenuItem<
-                                                  core.String>(
+                                                core.String
+                                              >(
                                                 value: sub['id'].toString(),
                                                 child: Text(
                                                   label,
@@ -1199,12 +1202,14 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                         height: 48,
                                         decoration: BoxDecoration(
                                           color: cardLavender,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           child: _buildSmartImage(
                                             q.imageUrl,
                                             fallback: const Icon(
@@ -1243,21 +1248,21 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                                   Container(
                                                     margin:
                                                         const EdgeInsets.only(
-                                                      left: 6,
-                                                    ),
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 5,
-                                                      vertical: 2,
-                                                    ),
+                                                          left: 6,
+                                                        ),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 5,
+                                                          vertical: 2,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: const Color(
                                                         0xFFFEF3C7,
                                                       ),
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                        6,
-                                                      ),
+                                                            6,
+                                                          ),
                                                     ),
                                                     child: const Icon(
                                                       Icons.volume_up_rounded,
@@ -1269,19 +1274,19 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                                   Container(
                                                     margin:
                                                         const EdgeInsets.only(
-                                                      left: 6,
-                                                    ),
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2,
-                                                    ),
+                                                          left: 6,
+                                                        ),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: cardLavender,
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                        6,
-                                                      ),
+                                                            6,
+                                                          ),
                                                     ),
                                                     child: const Text(
                                                       'Từ kho',
@@ -1336,8 +1341,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                                   ? null
                                   : _openQuestionBankPicker,
                               style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 backgroundColor: cardLavender,
                                 side: const BorderSide(
                                   color: primaryPurple,
@@ -1374,8 +1380,9 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
                             child: OutlinedButton.icon(
                               onPressed: () => _openQuestionEditor(),
                               style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(
                                   color: primaryPurple,
@@ -1443,10 +1450,7 @@ class _UserQuestionEditorScreen extends StatefulWidget {
   final core.String quizTitle;
   final _UserQuestionItem? initialItem;
 
-  const _UserQuestionEditorScreen({
-    required this.quizTitle,
-    this.initialItem,
-  });
+  const _UserQuestionEditorScreen({required this.quizTitle, this.initialItem});
 
   @override
   State<_UserQuestionEditorScreen> createState() =>
@@ -1460,7 +1464,8 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
   static const Color darkText = Color(0xFF1E1E2C);
 
   final TextEditingController _questionController = TextEditingController();
-  final TextEditingController _correctAnswerController = TextEditingController();
+  final TextEditingController _correctAnswerController =
+      TextEditingController();
   final TextEditingController _wrong1Controller = TextEditingController();
   final TextEditingController _wrong2Controller = TextEditingController();
   final TextEditingController _wrong3Controller = TextEditingController();
@@ -2030,8 +2035,9 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
                                     ElevatedButton(
                                       onPressed: _stopAndUploadRecording,
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFFDC2626),
+                                        backgroundColor: const Color(
+                                          0xFFDC2626,
+                                        ),
                                         foregroundColor: Colors.white,
                                         elevation: 0,
                                         padding: const EdgeInsets.symmetric(
@@ -2081,8 +2087,9 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
                                           color: Color(0xFFD0D5EE),
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(11),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
                                         ),
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 10,
@@ -2111,8 +2118,9 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
                                           color: Color(0xFFD0D5EE),
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(11),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
                                         ),
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 10,
@@ -2187,8 +2195,10 @@ class _UserQuestionEditorScreenState extends State<_UserQuestionEditorScreen> {
                           hint: 'Nhập nội dung câu hỏi...',
                           suffixIcon: _questionController.text.isNotEmpty
                               ? IconButton(
-                                  icon:
-                                      const Icon(Icons.close_rounded, size: 19),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 19,
+                                  ),
                                   onPressed: () {
                                     _questionController.clear();
                                     setState(() {});

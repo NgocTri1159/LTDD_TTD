@@ -13,10 +13,7 @@ import 'room_lobby_screen.dart';
 class CreateRoomScreen extends StatefulWidget {
   final core.Map<String, dynamic>? initialExam;
 
-  const CreateRoomScreen({
-    super.key,
-    this.initialExam,
-  });
+  const CreateRoomScreen({super.key, this.initialExam});
 
   @override
   State<CreateRoomScreen> createState() => _CreateRoomScreenState();
@@ -87,8 +84,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
             )
             .order('id', ascending: false)
             .limit(30);
-        examList =
-            core.List<core.Map<String, dynamic>>.from(res as core.List);
+        examList = core.List<core.Map<String, dynamic>>.from(res as core.List);
       }
 
       if (!mounted) return;
@@ -107,10 +103,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingData = false);
-      _showSnack(
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
     }
   }
 
@@ -147,8 +140,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
           builder: (ctx, setSheetState) {
             final filtered = _exams.where((item) {
               if (keyword.trim().isEmpty) return true;
-              final title =
-                  (item['tieu_de']?.toString() ?? '').toLowerCase();
+              final title = (item['tieu_de']?.toString() ?? '').toLowerCase();
               return title.contains(keyword.trim().toLowerCase());
             }).toList();
 
@@ -201,12 +193,12 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                 final subjectMap = exam['mon_hoc'] as core.Map?;
                                 final subjectName =
                                     subjectMap?['ten_mon']?.toString() ??
-                                        'Chung';
+                                    'Chung';
                                 final qCount =
                                     (exam['cau_hoi'] as core.List?)?.length ??
-                                        (exam['so_cau_hoi'] ?? 0);
-                                final isCurrent = _selectedExam?['id']
-                                        ?.toString() ==
+                                    (exam['so_cau_hoi'] ?? 0);
+                                final isCurrent =
+                                    _selectedExam?['id']?.toString() ==
                                     exam['id']?.toString();
 
                                 return Material(
@@ -262,8 +254,10 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   String _generateRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rand = Random();
-    return core.List.generate(6, (_) => chars[rand.nextInt(chars.length)])
-        .join();
+    return core.List.generate(
+      6,
+      (_) => chars[rand.nextInt(chars.length)],
+    ).join();
   }
 
   core.Future<void> _handleCreateRoom() async {
@@ -328,8 +322,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -385,9 +380,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
         ],
       ),
       body: _isLoadingData
-          ? const Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            )
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
           : Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -409,10 +402,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                 : const LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF6B72FF),
-                                      deepPurple,
-                                    ],
+                                    colors: [Color(0xFF6B72FF), deepPurple],
                                   ),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.28),
@@ -443,8 +433,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                     child: Icon(
                                       Icons.calculate_rounded,
                                       size: 140,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.045),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.045,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -456,8 +447,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                     child: Icon(
                                       Icons.architecture_rounded,
                                       size: 130,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.045),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.045,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -484,12 +476,14 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                     Container(
                                       padding: const EdgeInsets.all(14),
                                       decoration: BoxDecoration(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.16),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.16,
+                                        ),
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.22),
+                                          color: Colors.white.withValues(
+                                            alpha: 0.22,
+                                          ),
                                           width: 1.5,
                                         ),
                                       ),
@@ -497,8 +491,8 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                         hasCover
                                             ? Icons.play_circle_fill_rounded
                                             : (subjectName == 'Toán'
-                                                ? Icons.calculate_rounded
-                                                : Icons.school_rounded),
+                                                  ? Icons.calculate_rounded
+                                                  : Icons.school_rounded),
                                         size: 32,
                                         color: Colors.white,
                                       ),
@@ -751,23 +745,27 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                           fontWeight: FontWeight.w500,
                                         ),
                                         border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           borderSide: BorderSide.none,
                                         ),
                                         enabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           borderSide: BorderSide.none,
                                         ),
                                         disabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           borderSide: BorderSide.none,
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           borderSide: const BorderSide(
                                             color: accentOrange,
                                             width: 1.5,
@@ -775,23 +773,24 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                                         ),
                                         contentPadding:
                                             const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 11,
-                                        ),
+                                              horizontal: 14,
+                                              vertical: 11,
+                                            ),
                                         suffixIcon: _isPrivate
                                             ? IconButton(
                                                 icon: Icon(
                                                   _obscurePassword
                                                       ? Icons
-                                                          .visibility_off_rounded
+                                                            .visibility_off_rounded
                                                       : Icons
-                                                          .visibility_rounded,
+                                                            .visibility_rounded,
                                                   size: 19,
                                                   color: Colors.grey.shade600,
                                                 ),
-                                                onPressed: () => setState(() =>
-                                                    _obscurePassword =
-                                                        !_obscurePassword),
+                                                onPressed: () => setState(
+                                                  () => _obscurePassword =
+                                                      !_obscurePassword,
+                                                ),
                                               )
                                             : const Icon(
                                                 Icons.lock_open_rounded,
@@ -813,8 +812,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                       SizedBox(
                         height: 50,
                         child: ElevatedButton.icon(
-                          onPressed:
-                              _isCreatingRoom ? null : _handleCreateRoom,
+                          onPressed: _isCreatingRoom ? null : _handleCreateRoom,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accentOrange,
                             foregroundColor: darkText,
@@ -890,21 +888,21 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   Widget _buildModeDropdown() {
     final items = _gameModes.isNotEmpty
         ? _gameModes
-            .map(
-              (m) => DropdownMenuItem<String>(
-                value: m.id,
-                child: Text(
-                  m.tenCheDo,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: darkText,
+              .map(
+                (m) => DropdownMenuItem<String>(
+                  value: m.id,
+                  child: Text(
+                    m.tenCheDo,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: darkText,
+                    ),
                   ),
                 ),
-              ),
-            )
-            .toList()
+              )
+              .toList()
         : [
             DropdownMenuItem<String>(
               value: 'default',
@@ -1008,15 +1006,12 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
         decoration: BoxDecoration(
           color: darkText,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.25),
-          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
         ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
-          alignment:
-              _isPrivate ? Alignment.centerRight : Alignment.centerLeft,
+          alignment: _isPrivate ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: 34,
             height: 34,

@@ -51,9 +51,9 @@ class _VerificationScreenState extends State<VerificationScreen> {
     final result = await _authController.logout();
     if (!mounted || result.isSuccess) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(result.message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(result.message)));
   }
 
   @override

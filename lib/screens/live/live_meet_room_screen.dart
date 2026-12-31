@@ -59,6 +59,9 @@ class _RemoteParticipant {
 class LiveMeetRoomScreen extends StatefulWidget {
   final String roomCode;
   final String? roomTitle;
+
+  /// false: không hiện trong danh sách Phòng Live (ví dụ Live của phòng thi)
+  final bool listed;
   final bool isPrivate;
   final String roomPassword;
   final bool initialMicOn;
@@ -69,6 +72,7 @@ class LiveMeetRoomScreen extends StatefulWidget {
     super.key,
     required this.roomCode,
     this.roomTitle,
+    this.listed = true,
     this.isPrivate = false,
     this.roomPassword = '',
     this.initialMicOn = true,
@@ -160,7 +164,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     final user = FirebaseAuth.instance.currentUser;
     _myPeerId =
         '${user?.uid ?? 'guest'}_${DateTime.now().millisecondsSinceEpoch % 100000}';
-    _myName = (user?.displayName != null && user!.displayName!.trim().isNotEmpty)
+    _myName =
+        (user?.displayName != null && user!.displayName!.trim().isNotEmpty)
         ? user.displayName!.trim()
         : ((user?.email ?? 'Người dùng').split('@').first);
 
@@ -309,8 +314,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   Future<void> _loadIceServers() async {
     try {
       // Giới hạn thời gian chờ để server đang ngủ không chặn việc vào phòng
-      final response = await BackendService.get('/api/live/ice-servers')
-          .timeout(const Duration(seconds: 8));
+      final response = await BackendService.get(
+        '/api/live/ice-servers',
+      ).timeout(const Duration(seconds: 8));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final servers = data['iceServers'];
       if (data['success'] == true && servers is List && servers.isNotEmpty) {
@@ -324,7 +330,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   }
 
   void _announcePresenceInDirectory() {
-    if (_isDisposed) return;
+    if (_isDisposed || !widget.listed) return;
     _directory.connect();
     _directorySubs
       ..add(_directory.ready.listen((_) => _sendRoomPing()))
@@ -570,10 +576,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
           event: 'signal',
           callback: (payload) {
             final map = Map<String, dynamic>.from(payload);
-            final unwrapped =
-                (map['signal'] == null && map['payload'] is Map)
-                    ? Map<String, dynamic>.from(map['payload'] as Map)
-                    : map;
+            final unwrapped = (map['signal'] == null && map['payload'] is Map)
+                ? Map<String, dynamic>.from(map['payload'] as Map)
+                : map;
             unawaited(_handleSignal(unwrapped));
           },
         );
@@ -739,8 +744,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
 
     // Không xóa peer ngay lập tức khi Presence chập chờn lúc peer gọi track()
     // (đợi 4 giây; nếu peer quay lại sẽ tự hủy timer để không mất kết nối WebRTC)
-    final missingIds =
-        _peers.keys.where((id) => !activeIds.contains(id)).toList();
+    final missingIds = _peers.keys
+        .where((id) => !activeIds.contains(id))
+        .toList();
     for (final id in missingIds) {
       if (_peerLeaveTimers.containsKey(id)) continue;
       _peerLeaveTimers[id] = Timer(const Duration(seconds: 4), () async {
@@ -1032,7 +1038,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     if (!_isHost) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Chỉ chủ phòng Live mới có quyền chọn đề & chế độ chơi.'),
+          content: Text(
+            'Chỉ chủ phòng Live mới có quyền chọn đề & chế độ chơi.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1263,7 +1271,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     if (_quizSelectedAnswerId != null || _quizTimedOut || _quizFinished) return;
     _quizTimer?.cancel();
 
-    final isSpeedMode = _quizModeType == GameModeType.chopNhoang ||
+    final isSpeedMode =
+        _quizModeType == GameModeType.chopNhoang ||
         _quizModeType == GameModeType.dauTruong1vs1;
     final isSurvival = _quizModeType == GameModeType.sinhTon;
     final bonus = isSpeedMode ? ((_quizRemainingSeconds ?? 0) * 10) : 0;
@@ -1827,10 +1836,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         child: Container(
           width: 48,
           height: 48,
-          decoration: BoxDecoration(
-            color: bgColor,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: bgColor, shape: BoxShape.circle),
           child: Icon(icon, color: iconColor, size: 22),
         ),
       ),
@@ -1862,8 +1868,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       ),
     ];
 
-    final crossAxisCount =
-        tiles.length == 1 ? 1 : (tiles.length <= 4 ? 2 : 3);
+    final crossAxisCount = tiles.length == 1 ? 1 : (tiles.length <= 4 ? 2 : 3);
 
     return Scaffold(
       backgroundColor: const Color(0xFF121316),
@@ -2055,10 +2060,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                   itemCount: tiles.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, idx) => SizedBox(
-                    width: 144,
-                    child: tiles[idx],
-                  ),
+                  itemBuilder: (_, idx) =>
+                      SizedBox(width: 144, child: tiles[idx]),
                 ),
               ),
               Expanded(
@@ -2102,11 +2105,11 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                                 itemCount: tiles.length,
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: crossAxisCount,
-                                  crossAxisSpacing: 10,
-                                  mainAxisSpacing: 10,
-                                  childAspectRatio: 0.85,
-                                ),
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: 10,
+                                      mainAxisSpacing: 10,
+                                      childAspectRatio: 0.85,
+                                    ),
                                 itemBuilder: (_, idx) => tiles[idx],
                               ),
                       ),
@@ -2117,9 +2120,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
               decoration: const BoxDecoration(
                 color: Color(0xFF1A1B1F),
-                border: Border(
-                  top: BorderSide(color: Color(0xFF2B2D33)),
-                ),
+                border: Border(top: BorderSide(color: Color(0xFF2B2D33))),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -2164,11 +2165,13 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                     icon: Icons.quiz_rounded,
                     tooltip: _quizExamId == null
                         ? (_isHost
-                            ? 'Chơi Quiz cùng phòng'
-                            : 'Chờ chủ phòng chọn Quiz')
+                              ? 'Chơi Quiz cùng phòng'
+                              : 'Chờ chủ phòng chọn Quiz')
                         : (_quizVisible
-                            ? 'Ẩn Quiz'
-                            : (_quizJoined == true ? 'Mở lại Quiz' : 'Tham gia Quiz')),
+                              ? 'Ẩn Quiz'
+                              : (_quizJoined == true
+                                    ? 'Mở lại Quiz'
+                                    : 'Tham gia Quiz')),
                     bgColor: _quizVisible
                         ? const Color(0xFF565CEB)
                         : const Color(0xFF3C4043),
@@ -2190,8 +2193,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                     onTap: () => RoomChatSheet.show(
                       context,
                       roomId: 'live_${widget.roomCode}',
-                      roomTitle:
-                          widget.roomTitle ?? 'Live #${widget.roomCode}',
+                      roomTitle: widget.roomTitle ?? 'Live #${widget.roomCode}',
                     ),
                   ),
                   _buildControlButton(

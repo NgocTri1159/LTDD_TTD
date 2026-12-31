@@ -88,8 +88,9 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
             ),
           ],
         ),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -113,10 +114,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
       _showMessage('Đã gửi lại mã OTP mới tới email của bạn.');
     } catch (e) {
       if (!mounted) return;
-      _showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      _showMessage(e.toString().replaceFirst('Exception: ', ''), isError: true);
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -151,10 +149,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
-      _showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      _showMessage(e.toString().replaceFirst('Exception: ', ''), isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -323,13 +318,15 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE0E3F5)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE0E3F5),
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE0E3F5)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE0E3F5),
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -354,7 +351,8 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                               ),
                             ),
                             TextButton(
-                              onPressed: (_isResending ||
+                              onPressed:
+                                  (_isResending ||
                                       _isLoading ||
                                       _resendSeconds > 0)
                                   ? null
@@ -371,12 +369,13 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                                 _isResending
                                     ? 'Đang gửi...'
                                     : (_resendSeconds > 0
-                                        ? 'Gửi lại (${_resendSeconds}s)'
-                                        : 'Gửi lại mã'),
+                                          ? 'Gửi lại (${_resendSeconds}s)'
+                                          : 'Gửi lại mã'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: (_isResending ||
+                                  color:
+                                      (_isResending ||
                                           _isLoading ||
                                           _resendSeconds > 0)
                                       ? const Color(0xFF9EA2B8)
@@ -397,21 +396,24 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                                 ? []
                                 : [
                                     BoxShadow(
-                                      color:
-                                          primaryPurple.withValues(alpha: 0.3),
+                                      color: primaryPurple.withValues(
+                                        alpha: 0.3,
+                                      ),
                                       blurRadius: 14,
                                       offset: const Offset(0, 6),
                                     ),
                                   ],
                           ),
                           child: ElevatedButton(
-                            onPressed:
-                                _isLoading ? null : _verifyAndCreateAccount,
+                            onPressed: _isLoading
+                                ? null
+                                : _verifyAndCreateAccount,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryPurple,
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  primaryPurple.withValues(alpha: 0.5),
+                              disabledBackgroundColor: primaryPurple.withValues(
+                                alpha: 0.5,
+                              ),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),

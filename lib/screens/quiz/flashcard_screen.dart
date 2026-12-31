@@ -109,8 +109,9 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
 
   Widget _buildHeader(double topPadding) {
     final total = _deck.isNotEmpty ? _deck.length : 1;
-    final progress =
-        _isFinished ? 1.0 : ((_currentIndex + 1) / total).clamp(0.0, 1.0);
+    final progress = _isFinished
+        ? 1.0
+        : ((_currentIndex + 1) / total).clamp(0.0, 1.0);
 
     return Container(
       width: double.infinity,
@@ -198,8 +199,9 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                   value: progress,
                   minHeight: 7,
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Color(0xFFFFD54F)),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFFFFD54F),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -235,12 +237,15 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
 
   Widget _buildSummaryView(bool isDark) {
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
-    final textColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final textColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
 
     return Center(
       child: ConstrainedBox(
@@ -316,12 +321,15 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
-    final textColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final textColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
 
     if (_deck.isEmpty) {
       return Scaffold(
@@ -360,9 +368,10 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 280),
                                   transitionBuilder: (child, anim) {
-                                    final rotate =
-                                        Tween(begin: pi / 2, end: 0.0)
-                                            .animate(anim);
+                                    final rotate = Tween(
+                                      begin: pi / 2,
+                                      end: 0.0,
+                                    ).animate(anim);
                                     return AnimatedBuilder(
                                       animation: rotate,
                                       child: child,
@@ -378,14 +387,16 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                     );
                                   },
                                   child: Container(
-                                    key: ValueKey('${currentQuestion.id}_$_isFlipped'),
+                                    key: ValueKey(
+                                      '${currentQuestion.id}_$_isFlipped',
+                                    ),
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(24),
                                     decoration: BoxDecoration(
                                       color: _isFlipped
                                           ? (isDark
-                                              ? const Color(0xFF1F2B3F)
-                                              : const Color(0xFFEEF2FF))
+                                                ? const Color(0xFF1F2B3F)
+                                                : const Color(0xFFEEF2FF))
                                           : surface,
                                       borderRadius: BorderRadius.circular(24),
                                       border: Border.all(
@@ -411,15 +422,17 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 4,
-                                              ),
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: _isFlipped
-                                                    ? greenColor
-                                                        .withValues(alpha: 0.15)
-                                                    : primaryPurple
-                                                        .withValues(alpha: 0.12),
+                                                    ? greenColor.withValues(
+                                                        alpha: 0.15,
+                                                      )
+                                                    : primaryPurple.withValues(
+                                                        alpha: 0.12,
+                                                      ),
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
@@ -438,15 +451,17 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                             ),
                                             const Spacer(),
                                             ValueListenableBuilder<
-                                                List<QuestionModel>>(
+                                              List<QuestionModel>
+                                            >(
                                               valueListenable: BookmarkService
-                                                  .instance.bookmarksNotifier,
+                                                  .instance
+                                                  .bookmarksNotifier,
                                               builder: (_, _, _) {
                                                 final saved = BookmarkService
                                                     .instance
                                                     .isBookmarked(
-                                                  currentQuestion.id,
-                                                );
+                                                      currentQuestion.id,
+                                                    );
                                                 return IconButton(
                                                   tooltip: saved
                                                       ? 'Bỏ lưu câu hỏi'
@@ -454,13 +469,13 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                   onPressed: () =>
                                                       BookmarkService.instance
                                                           .toggle(
-                                                    currentQuestion,
-                                                  ),
+                                                            currentQuestion,
+                                                          ),
                                                   icon: Icon(
                                                     saved
                                                         ? Icons.bookmark_rounded
                                                         : Icons
-                                                            .bookmark_border_rounded,
+                                                              .bookmark_border_rounded,
                                                     color: saved
                                                         ? orangeColor
                                                         : subColor,
@@ -485,7 +500,8 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                     height: 1.45,
                                                   ),
                                                 ),
-                                                if (currentQuestion.amThanhUrl !=
+                                                if (currentQuestion
+                                                            .amThanhUrl !=
                                                         null &&
                                                     currentQuestion.amThanhUrl!
                                                         .trim()
@@ -494,20 +510,20 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                   Container(
                                                     padding:
                                                         const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 10,
-                                                    ),
+                                                          horizontal: 12,
+                                                          vertical: 10,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: isDark
                                                           ? AppTheme
-                                                              .darkBackground
+                                                                .darkBackground
                                                           : const Color(
                                                               0xFFEEF2FF,
                                                             ),
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                        12,
-                                                      ),
+                                                            12,
+                                                          ),
                                                       border: Border.all(
                                                         color: borderColor,
                                                       ),
@@ -523,7 +539,7 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                       isMe: false,
                                                       primaryColor: isDark
                                                           ? AppTheme
-                                                              .primaryLight
+                                                                .primaryLight
                                                           : primaryPurple,
                                                       textColor: textColor,
                                                       subColor: subColor,
@@ -555,13 +571,15 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                                   Container(
                                                     width: double.infinity,
                                                     padding:
-                                                        const EdgeInsets.all(14),
+                                                        const EdgeInsets.all(
+                                                          14,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: surface,
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                        14,
-                                                      ),
+                                                            14,
+                                                          ),
                                                       border: Border.all(
                                                         color: borderColor,
                                                       ),
@@ -618,7 +636,9 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                         _markAndNext(mastered: false),
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: orangeColor,
-                                      side: const BorderSide(color: orangeColor),
+                                      side: const BorderSide(
+                                        color: orangeColor,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 14,
                                       ),

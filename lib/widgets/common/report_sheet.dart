@@ -107,10 +107,7 @@ class _ReportSheetState extends State<ReportSheet> {
       _showSnack('Đã gửi báo cáo tới Quản trị viên. Cảm ơn bạn!');
     } catch (e) {
       if (!mounted) return;
-      _showSnack(
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -121,8 +118,9 @@ class _ReportSheetState extends State<ReportSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -161,10 +159,12 @@ class _ReportSheetState extends State<ReportSheet> {
     final bg = isDark ? AppTheme.darkSurface : Colors.white;
     final fieldBg = isDark ? const Color(0xFF1F2230) : const Color(0xFFF7F8FC);
     final borderColor = isDark ? Colors.white12 : const Color(0xFFE4E7F5);
-    final textPrimary =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final textSub =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(

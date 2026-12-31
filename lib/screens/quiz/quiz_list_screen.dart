@@ -53,17 +53,19 @@ class _QuizListScreenState extends State<QuizListScreen> {
       return;
     }
     _fetchingReviewIds.add(examId);
-    BackendService.get('/api/quiz/$examId/reviews').then((res) {
-      if (res.statusCode != 200) return;
-      final decoded = jsonDecode(res.body);
-      if (decoded is Map && decoded['success'] == true && mounted) {
-        final avg = (decoded['averageRating'] as num?)?.toDouble() ?? 0.0;
-        final count = (decoded['totalReviews'] as num?)?.toInt() ?? 0;
-        setState(() {
-          _reviewSummaries[examId] = (avg: avg, count: count);
-        });
-      }
-    }).catchError((_) {});
+    BackendService.get('/api/quiz/$examId/reviews')
+        .then((res) {
+          if (res.statusCode != 200) return;
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map && decoded['success'] == true && mounted) {
+            final avg = (decoded['averageRating'] as num?)?.toDouble() ?? 0.0;
+            final count = (decoded['totalReviews'] as num?)?.toInt() ?? 0;
+            setState(() {
+              _reviewSummaries[examId] = (avg: avg, count: count);
+            });
+          }
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -142,10 +144,8 @@ class _QuizListScreenState extends State<QuizListScreen> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => FlashcardScreen(
-            title: exam.tieuDe,
-            questions: questions,
-          ),
+          builder: (_) =>
+              FlashcardScreen(title: exam.tieuDe, questions: questions),
         ),
       );
     } catch (e) {
@@ -171,10 +171,12 @@ class _QuizListScreenState extends State<QuizListScreen> {
       ),
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final titleColor =
-            isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E293B);
-        final subColor =
-            isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+        final titleColor = isDark
+            ? AppTheme.darkTextPrimary
+            : const Color(0xFF1E293B);
+        final subColor = isDark
+            ? AppTheme.darkTextSecondary
+            : const Color(0xFF64748B);
 
         return SafeArea(
           child: ConstrainedBox(
@@ -536,8 +538,8 @@ class _QuizListScreenState extends State<QuizListScreen> {
                       color: isSelected
                           ? primaryPurple
                           : (isDark
-                              ? AppTheme.darkCardBorder
-                              : const Color(0xFFE2E6F5)),
+                                ? AppTheme.darkCardBorder
+                                : const Color(0xFFE2E6F5)),
                     ),
                   ),
                   child: Text(
@@ -546,8 +548,8 @@ class _QuizListScreenState extends State<QuizListScreen> {
                       color: isSelected
                           ? Colors.white
                           : (isDark
-                              ? AppTheme.darkTextPrimary
-                              : const Color(0xFF475569)),
+                                ? AppTheme.darkTextPrimary
+                                : const Color(0xFF475569)),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -596,12 +598,15 @@ class _QuizListScreenState extends State<QuizListScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
-    final cardBorder =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE8EAFA);
-    final titleColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+    final cardBorder = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE8EAFA);
+    final titleColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
 
     final title = widget.subjectName != null && widget.subjectName!.isNotEmpty
         ? 'Đề thi: ${widget.subjectName}'
@@ -642,7 +647,9 @@ class _QuizListScreenState extends State<QuizListScreen> {
                               Text(
                                 '${snapshot.error}',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Color(0xFFDC2626)),
+                                style: const TextStyle(
+                                  color: Color(0xFFDC2626),
+                                ),
                               ),
                               const SizedBox(height: 14),
                               ElevatedButton.icon(
@@ -731,8 +738,9 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color:
-                                            badgeColor.withValues(alpha: 0.12),
+                                        color: badgeColor.withValues(
+                                          alpha: 0.12,
+                                        ),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -772,7 +780,9 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                           '${exam.soLuongCauHoi ?? 0} câu hỏi',
                                       color: primaryPurple,
                                       bgColor: isDark
-                                          ? primaryPurple.withValues(alpha: 0.18)
+                                          ? primaryPurple.withValues(
+                                              alpha: 0.18,
+                                            )
                                           : const Color(0xFFECEEFF),
                                     ),
                                     _buildMetaChip(
@@ -813,14 +823,15 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                             vertical: 12,
                                           ),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
                                         onPressed: _isLoadingMode
                                             ? null
                                             : () =>
-                                                _openModePickerForExam(exam),
+                                                  _openModePickerForExam(exam),
                                         icon: const Icon(
                                           Icons.sports_esports_rounded,
                                           size: 18,
@@ -845,8 +856,9 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                             vertical: 12,
                                           ),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
                                         onPressed: () {
@@ -876,13 +888,18 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                 const SizedBox(height: 12),
                                 Divider(height: 1, color: cardBorder),
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 10, bottom: 2),
+                                  padding: const EdgeInsets.only(
+                                    top: 10,
+                                    bottom: 2,
+                                  ),
                                   child: Row(
                                     children: [
                                       Expanded(
                                         child: InkWell(
                                           onTap: () => _openExamReviews(exam),
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                           child: Row(
                                             children: [
                                               const Icon(
@@ -894,7 +911,8 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                               Flexible(
                                                 child: Text(
                                                   reviewSummary != null &&
-                                                          reviewSummary.count > 0
+                                                          reviewSummary.count >
+                                                              0
                                                       ? '${reviewSummary.avg.toStringAsFixed(1)} (${reviewSummary.count})'
                                                       : 'Đánh giá',
                                                   maxLines: 1,
@@ -905,7 +923,7 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                                     fontWeight: FontWeight.w600,
                                                     color: isDark
                                                         ? AppTheme
-                                                            .darkTextSecondary
+                                                              .darkTextSecondary
                                                         : const Color(
                                                             0xFF475569,
                                                           ),
@@ -925,8 +943,9 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                         child: InkWell(
                                           onTap: () =>
                                               _openExamLeaderboard(exam),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                           child: const Row(
                                             mainAxisAlignment:
                                                 MainAxisAlignment.center,
@@ -959,7 +978,7 @@ class _QuizListScreenState extends State<QuizListScreen> {
                                         onTap: _isLoadingMode
                                             ? null
                                             : () =>
-                                                _openFlashcardsForExam(exam),
+                                                  _openFlashcardsForExam(exam),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,

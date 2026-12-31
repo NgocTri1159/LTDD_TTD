@@ -89,7 +89,8 @@ class ReportService {
       throw Exception('Vui lòng đăng nhập để gửi báo cáo.');
     }
 
-    final name = (user.displayName != null && user.displayName!.trim().isNotEmpty)
+    final name =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
         ? user.displayName!.trim()
         : ((user.email ?? 'Người dùng').split('@').first);
 
@@ -138,11 +139,14 @@ class ReportService {
     required String status,
     String? adminReply,
   }) async {
-    await _supabase.from('bao_cao').update({
-      'trang_thai': status,
-      'phan_hoi_admin': adminReply?.trim(),
-      'cap_nhat_luc': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', id);
+    await _supabase
+        .from('bao_cao')
+        .update({
+          'trang_thai': status,
+          'phan_hoi_admin': adminReply?.trim(),
+          'cap_nhat_luc': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', id);
   }
 
   static Future<void> deleteReport(String id) async {

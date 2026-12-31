@@ -41,7 +41,8 @@ class QuizAttemptModel {
   });
 
   bool get isCompleted => trangThai == 'hoan_thanh';
-  int get soCauChuaLam => (tongSoCau - (soCauDung + soCauSai)).clamp(0, tongSoCau);
+  int get soCauChuaLam =>
+      (tongSoCau - (soCauDung + soCauSai)).clamp(0, tongSoCau);
   double get tyLeChinhXac =>
       tongSoCau > 0 ? ((soCauDung / tongSoCau) * 100).clamp(0.0, 100.0) : 0.0;
 

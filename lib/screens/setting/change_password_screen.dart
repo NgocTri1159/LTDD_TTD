@@ -45,10 +45,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   // Controllers Cách 2
   late final TextEditingController _otpEmailController;
-  final core.List<TextEditingController> _otpControllers =
-      core.List.generate(6, (_) => TextEditingController());
-  final core.List<FocusNode> _otpFocusNodes =
-      core.List.generate(6, (_) => FocusNode());
+  final core.List<TextEditingController> _otpControllers = core.List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
+  final core.List<FocusNode> _otpFocusNodes = core.List.generate(
+    6,
+    (_) => FocusNode(),
+  );
   final TextEditingController _resetNewPassController = TextEditingController();
   final TextEditingController _resetConfirmPassController =
       TextEditingController();
@@ -72,8 +76,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.initState();
     _stepIndex = widget.initialStep;
 
-    final defaultEmail = (widget.initialEmail != null &&
-            widget.initialEmail!.trim().isNotEmpty)
+    final defaultEmail =
+        (widget.initialEmail != null && widget.initialEmail!.trim().isNotEmpty)
         ? widget.initialEmail!.trim()
         : (_authService.currentUser?.email ?? '');
 
@@ -88,9 +92,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     try {
       final role = await RoleService.getCurrentRole();
       if ((role == 'admin' || role == 'super_admin') && mounted) {
-        _showMessage(
-          'Tài khoản Quản trị viên không được phép đổi mật khẩu.',
-        );
+        _showMessage('Tài khoản Quản trị viên không được phép đổi mật khẩu.');
         Navigator.pop(context);
       }
     } catch (_) {}
@@ -130,12 +132,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? const Color(0xFFE53935) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFE53935)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -230,7 +231,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       await BackendService.sendResetOtp(email);
 
       _startResendCountdown();
-      _showMessage('Đã gửi mã xác nhận gồm 6 chữ số tới $email', isError: false);
+      _showMessage(
+        'Đã gửi mã xác nhận gồm 6 chữ số tới $email',
+        isError: false,
+      );
       if (_otpFocusNodes.isNotEmpty) {
         _otpFocusNodes[0].requestFocus();
       }
@@ -356,8 +360,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 26, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 26,
+                  vertical: 8,
+                ),
                 child: Column(
                   children: [
                     _buildBrandHeader(),
@@ -641,8 +647,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentOrange,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor:
-                        accentOrange.withValues(alpha: 0.55),
+                    disabledBackgroundColor: accentOrange.withValues(
+                      alpha: 0.55,
+                    ),
                     disabledForegroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -823,17 +830,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   size: 18,
                 )
               : (onToggleObscure != null
-                  ? IconButton(
-                      onPressed: onToggleObscure,
-                      icon: Icon(
-                        obscureText
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color: Colors.grey,
-                        size: 19,
-                      ),
-                    )
-                  : null),
+                    ? IconButton(
+                        onPressed: onToggleObscure,
+                        icon: Icon(
+                          obscureText
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: Colors.grey,
+                          size: 19,
+                        ),
+                      )
+                    : null),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
         ),

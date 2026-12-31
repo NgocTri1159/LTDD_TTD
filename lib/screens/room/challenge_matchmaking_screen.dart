@@ -114,16 +114,17 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
           .ilike('email', user.email!)
           .maybeSingle()
           .then((row) {
-        if (row == null || !mounted) return;
-        setState(() {
-          final dbName = (row['ten_hien_thi'] ?? '').toString().trim();
-          final dbAvatar = (row['anh_dai_dien'] ?? '').toString().trim();
-          final dbRank = (row['hang'] ?? '').toString().trim();
-          if (dbName.isNotEmpty) _myName = dbName;
-          if (dbAvatar.isNotEmpty) _myAvatar = dbAvatar;
-          if (dbRank.isNotEmpty) _myRank = dbRank.toUpperCase();
-        });
-      }).catchError((_) {});
+            if (row == null || !mounted) return;
+            setState(() {
+              final dbName = (row['ten_hien_thi'] ?? '').toString().trim();
+              final dbAvatar = (row['anh_dai_dien'] ?? '').toString().trim();
+              final dbRank = (row['hang'] ?? '').toString().trim();
+              if (dbName.isNotEmpty) _myName = dbName;
+              if (dbAvatar.isNotEmpty) _myAvatar = dbAvatar;
+              if (dbRank.isNotEmpty) _myRank = dbRank.toUpperCase();
+            });
+          })
+          .catchError((_) {});
     }
   }
 
@@ -205,14 +206,11 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
     final roomId = room['id']?.toString() ?? '';
     if (roomId.isEmpty) return;
 
-    await _supabase.from('thanh_vien_phong').upsert(
-      {
-        'phong_id': roomId,
-        'nguoi_dung_id': _myUid,
-        'san_sang': true,
-      },
-      onConflict: 'phong_id,nguoi_dung_id',
-    );
+    await _supabase.from('thanh_vien_phong').upsert({
+      'phong_id': roomId,
+      'nguoi_dung_id': _myUid,
+      'san_sang': true,
+    }, onConflict: 'phong_id,nguoi_dung_id');
 
     final host = room['chu_phong'];
     _applyOpponentFromMap(host is Map ? Map<String, dynamic>.from(host) : null);
@@ -234,7 +232,9 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
     final pool = validExams.isNotEmpty ? validExams : exams;
 
     if (pool.isEmpty) {
-      throw Exception('Hiện chưa có đề thi công khai nào để mở phòng thách đấu.');
+      throw Exception(
+        'Hiện chưa có đề thi công khai nào để mở phòng thách đấu.',
+      );
     }
 
     final ExamModel chosenExam = pool[_random.nextInt(pool.length)];
@@ -257,16 +257,13 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
           .eq('trang_thai', true);
       final modeList = List<Map<String, dynamic>>.from(modes as List);
       if (modeList.isNotEmpty) {
-        final duelMode = modeList.firstWhere(
-          (m) {
-            final name = (m['ten_che_do'] ?? '').toString().toLowerCase();
-            return name.contains('1vs1') ||
-                name.contains('1v1') ||
-                name.contains('đối kháng') ||
-                name.contains('thách đấu');
-          },
-          orElse: () => modeList.first,
-        );
+        final duelMode = modeList.firstWhere((m) {
+          final name = (m['ten_che_do'] ?? '').toString().toLowerCase();
+          return name.contains('1vs1') ||
+              name.contains('1v1') ||
+              name.contains('đối kháng') ||
+              name.contains('thách đấu');
+        }, orElse: () => modeList.first);
         roomPayload['che_do_choi_id'] = duelMode['id'];
       }
     } catch (_) {}
@@ -281,14 +278,11 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
     final roomId = roomMap['id'].toString();
     _createdRoomId = roomId;
 
-    await _supabase.from('thanh_vien_phong').upsert(
-      {
-        'phong_id': roomId,
-        'nguoi_dung_id': _myUid,
-        'san_sang': true,
-      },
-      onConflict: 'phong_id,nguoi_dung_id',
-    );
+    await _supabase.from('thanh_vien_phong').upsert({
+      'phong_id': roomId,
+      'nguoi_dung_id': _myUid,
+      'san_sang': true,
+    }, onConflict: 'phong_id,nguoi_dung_id');
 
     if (!mounted || _isCancelled) {
       await _cleanupCreatedRoom();
@@ -351,8 +345,9 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
       return;
     }
 
-    final rawName =
-        (profile['ten_hien_thi'] ?? profile['ho_ten'] ?? '').toString().trim();
+    final rawName = (profile['ten_hien_thi'] ?? profile['ho_ten'] ?? '')
+        .toString()
+        .trim();
     final email = (profile['email'] ?? '').toString().trim();
     _opponentName = rawName.isNotEmpty
         ? rawName
@@ -374,7 +369,8 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
       await _supabase.from('thanh_vien_phong').delete().eq('phong_id', roomId);
       await _supabase
           .from('phong_thi')
-          .update({'trang_thai': 'da_huy'}).eq('id', roomId);
+          .update({'trang_thai': 'da_huy'})
+          .eq('id', roomId);
     } catch (_) {}
     _createdRoomId = null;
   }
@@ -427,7 +423,8 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
         try {
           await _supabase
               .from('phong_thi')
-              .update({'trang_thai': 'dang_thi'}).eq('id', roomId);
+              .update({'trang_thai': 'dang_thi'})
+              .eq('id', roomId);
         } catch (_) {}
       }
 
@@ -633,11 +630,7 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
                         ),
                       ),
                     ),
-                  _buildAvatar(
-                    name: _myName,
-                    avatarUrl: _myAvatar,
-                    size: 92,
-                  ),
+                  _buildAvatar(name: _myName, avatarUrl: _myAvatar, size: 92),
                 ],
               );
             },
@@ -714,10 +707,7 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
           icon: const Icon(Icons.close_rounded, color: Colors.white),
           label: const Text(
             'Hủy tìm trận',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
           ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
@@ -910,9 +900,7 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
         body: Container(
           width: double.infinity,
           height: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: AppTheme.primaryGradient,
-          ),
+          decoration: const BoxDecoration(gradient: AppTheme.primaryGradient),
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -927,8 +915,8 @@ class _ChallengeMatchmakingScreenState extends State<ChallengeMatchmakingScreen>
                         child: _state == _MatchState.searching
                             ? _buildSearchingView()
                             : _state == _MatchState.found
-                                ? _buildFoundView()
-                                : _buildErrorView(),
+                            ? _buildFoundView()
+                            : _buildErrorView(),
                       ),
                     ],
                   ),

@@ -58,8 +58,8 @@ class SessionGuardService {
               value: uid,
             ),
             callback: (payload) {
-              final latestToken =
-                  payload.newRecord['active_session_token']?.toString();
+              final latestToken = payload.newRecord['active_session_token']
+                  ?.toString();
 
               if (latestToken != null &&
                   latestToken.isNotEmpty &&

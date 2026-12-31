@@ -16,9 +16,7 @@ class SubjectService {
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         result['success'] != true) {
-      throw Exception(
-        result['message'] ?? 'Có lỗi xảy ra khi xử lý môn học.',
-      );
+      throw Exception(result['message'] ?? 'Có lỗi xảy ra khi xử lý môn học.');
     }
 
     return result;
@@ -28,9 +26,11 @@ class SubjectService {
   static Future<List<SubjectModel>> getAllSubjects({
     bool includeInactive = false,
   }) async {
-    var query = _supabase.from('mon_hoc').select(
-      'id, ten_mon, mo_ta, bieu_tuong, mau_sac, thu_tu_hien_thi, trang_thai, nguoi_tao_id, ngay_tao',
-    );
+    var query = _supabase
+        .from('mon_hoc')
+        .select(
+          'id, ten_mon, mo_ta, bieu_tuong, mau_sac, thu_tu_hien_thi, trang_thai, nguoi_tao_id, ngay_tao',
+        );
 
     if (!includeInactive) {
       query = query.eq('trang_thai', true);
@@ -40,9 +40,8 @@ class SubjectService {
 
     return (response as List<dynamic>)
         .map(
-          (item) => SubjectModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
+          (item) =>
+              SubjectModel.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList();
   }
@@ -57,9 +56,7 @@ class SubjectService {
         .eq('id', id)
         .single();
 
-    return SubjectModel.fromJson(
-      Map<String, dynamic>.from(response),
-    );
+    return SubjectModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   /// Tạo môn học mới (Admin).
@@ -87,9 +84,7 @@ class SubjectService {
 
     final result = _parseResponse(response);
 
-    return SubjectModel.fromJson(
-      result['data'] as Map<String, dynamic>,
-    );
+    return SubjectModel.fromJson(result['data'] as Map<String, dynamic>);
   }
 
   /// Cập nhật môn học (Admin).
@@ -111,16 +106,14 @@ class SubjectService {
       'trang_thai': trangThai,
     };
 
-    final  response = await BackendService.put(
+    final response = await BackendService.put(
       '$_endpoint/$id',
       body: jsonEncode(payload),
     );
 
     final result = _parseResponse(response);
 
-    return SubjectModel.fromJson(
-      result['data'] as Map<String, dynamic>,
-    );
+    return SubjectModel.fromJson(result['data'] as Map<String, dynamic>);
   }
 
   /// Khóa hoặc mở môn học (Admin).
@@ -128,9 +121,7 @@ class SubjectService {
     String id,
     bool trangThai,
   ) async {
-    final payload = {
-      'trang_thai': trangThai,
-    };
+    final payload = {'trang_thai': trangThai};
 
     final response = await BackendService.patch(
       '$_endpoint/$id/status',
@@ -139,8 +130,6 @@ class SubjectService {
 
     final result = _parseResponse(response);
 
-    return SubjectModel.fromJson(
-      result['data'] as Map<String, dynamic>,
-    );
+    return SubjectModel.fromJson(result['data'] as Map<String, dynamic>);
   }
 }

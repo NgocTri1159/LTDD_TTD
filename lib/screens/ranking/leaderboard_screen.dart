@@ -80,10 +80,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
 
       if (!mounted) return;
       setState(() {
-        _topRankUsers =
-            core.List<core.Map<String, dynamic>>.from(rankRes as core.List);
-        _topLevelUsers =
-            core.List<core.Map<String, dynamic>>.from(levelRes as core.List);
+        _topRankUsers = core.List<core.Map<String, dynamic>>.from(
+          rankRes as core.List,
+        );
+        _topLevelUsers = core.List<core.Map<String, dynamic>>.from(
+          levelRes as core.List,
+        );
         _isLoading = false;
       });
     } catch (e) {
@@ -174,84 +176,81 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
         ),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: primaryPurple),
-            )
+          ? const Center(child: CircularProgressIndicator(color: primaryPurple))
           : _errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFE53935)),
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: _loadLeaderboards,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryPurple,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Thử lại'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : Column(
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: RefreshIndicator(
-                        color: primaryPurple,
-                        onRefresh: _loadLeaderboards,
-                        child: activeList.isEmpty
-                            ? ListView(
-                                children: const [
-                                  SizedBox(height: 120),
-                                  Center(
-                                    child: Text(
-                                      'Chưa có dữ liệu xếp hạng',
-                                      style: TextStyle(color: subText),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Center(
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 720),
-                                  child: ListView.builder(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      16,
-                                      16,
-                                      24,
-                                    ),
-                                    itemCount: activeList.length,
-                                    itemBuilder: (context, index) {
-                                      return _buildUserRankCard(
-                                        user: activeList[index],
-                                        position: index + 1,
-                                        isRankTab: isRankTab,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                      ),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFE53935)),
                     ),
-                    if (myIndex != -1)
-                      _buildMyPositionBar(
-                        user: activeList[myIndex],
-                        position: myIndex + 1,
-                        isRankTab: isRankTab,
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _loadLeaderboards,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryPurple,
+                        foregroundColor: Colors.white,
                       ),
+                      child: const Text('Thử lại'),
+                    ),
                   ],
                 ),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: RefreshIndicator(
+                    color: primaryPurple,
+                    onRefresh: _loadLeaderboards,
+                    child: activeList.isEmpty
+                        ? ListView(
+                            children: const [
+                              SizedBox(height: 120),
+                              Center(
+                                child: Text(
+                                  'Chưa có dữ liệu xếp hạng',
+                                  style: TextStyle(color: subText),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 720),
+                              child: ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  16,
+                                  16,
+                                  24,
+                                ),
+                                itemCount: activeList.length,
+                                itemBuilder: (context, index) {
+                                  return _buildUserRankCard(
+                                    user: activeList[index],
+                                    position: index + 1,
+                                    isRankTab: isRankTab,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+                if (myIndex != -1)
+                  _buildMyPositionBar(
+                    user: activeList[myIndex],
+                    position: myIndex + 1,
+                    isRankTab: isRankTab,
+                  ),
+              ],
+            ),
     );
   }
 
@@ -366,8 +365,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: _getRankBadgeColor(rankTier)
-                            .withValues(alpha: 0.14),
+                        color: _getRankBadgeColor(
+                          rankTier,
+                        ).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(

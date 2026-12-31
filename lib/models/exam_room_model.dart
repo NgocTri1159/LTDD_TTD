@@ -113,7 +113,10 @@ class ExamRoomModel {
     List<RoomMemberModel> members = [];
     if (json['thanh_vien_phong'] is List) {
       members = (json['thanh_vien_phong'] as List)
-          .map((m) => RoomMemberModel.fromJson(Map<String, dynamic>.from(m as Map)))
+          .map(
+            (m) =>
+                RoomMemberModel.fromJson(Map<String, dynamic>.from(m as Map)),
+          )
           .toList();
     }
 

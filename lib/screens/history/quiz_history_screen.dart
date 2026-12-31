@@ -10,10 +10,7 @@ import 'quiz_attempt_detail_screen.dart';
 class QuizHistoryScreen extends StatefulWidget {
   final bool showBackButton;
 
-  const QuizHistoryScreen({
-    super.key,
-    this.showBackButton = false,
-  });
+  const QuizHistoryScreen({super.key, this.showBackButton = false});
 
   @override
   State<QuizHistoryScreen> createState() => _QuizHistoryScreenState();
@@ -196,12 +193,14 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
     final topic = _getTopic(item);
     final correct = item.soCauDung;
     final total = item.tongSoCau;
-    final duration =
-        item.thoiGianLamBaiGiay > 0 ? item.formattedTimeSpent : '--:--';
+    final duration = item.thoiGianLamBaiGiay > 0
+        ? item.formattedTimeSpent
+        : '--:--';
     final dateText = _formatDateTime(item.ketThucLuc ?? item.batDauLuc);
     final isPassed = _isPassed(item);
-    final scoreColor =
-        isPassed ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    final scoreColor = isPassed
+        ? const Color(0xFF16A34A)
+        : const Color(0xFFDC2626);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -665,41 +664,45 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                   children: [
                     Wrap(
                       spacing: 8,
-                      children: [
-                        {'key': 'all', 'label': 'Tất cả'},
-                        {'key': 'passed', 'label': 'Đạt (>= 50%)'},
-                        {'key': 'failed', 'label': 'Chưa đạt'},
-                      ].map((item) {
-                        final key = item['key']!;
-                        final selected = _selectedFilter == key;
-                        return InkWell(
-                          onTap: () => setState(() => _selectedFilter = key),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selected ? primaryPurple : Colors.white,
+                      children:
+                          [
+                            {'key': 'all', 'label': 'Tất cả'},
+                            {'key': 'passed', 'label': 'Đạt (>= 50%)'},
+                            {'key': 'failed', 'label': 'Chưa đạt'},
+                          ].map((item) {
+                            final key = item['key']!;
+                            final selected = _selectedFilter == key;
+                            return InkWell(
+                              onTap: () =>
+                                  setState(() => _selectedFilter = key),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: selected
-                                    ? primaryPurple
-                                    : const Color(0xFFDCDFF2),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? primaryPurple
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: selected
+                                        ? primaryPurple
+                                        : const Color(0xFFDCDFF2),
+                                  ),
+                                ),
+                                child: Text(
+                                  item['label']!,
+                                  style: TextStyle(
+                                    color: selected ? Colors.white : darkText,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              item['label']!,
-                              style: TextStyle(
-                                color: selected ? Colors.white : darkText,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     const Spacer(),
                     Text(
@@ -721,58 +724,58 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                     child: CircularProgressIndicator(color: primaryPurple),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.cloud_off_rounded,
-                                color: mutedText,
-                                size: 46,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: darkText),
-                              ),
-                              const SizedBox(height: 14),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryPurple,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: _loadHistory,
-                                child: const Text('Thử lại'),
-                              ),
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: mutedText,
+                            size: 46,
                           ),
-                        ),
-                      )
-                    : Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 820),
-                          child: filtered.isEmpty
-                              ? _buildEmptyOrInfoState()
-                              : RefreshIndicator(
-                                  onRefresh: _loadHistory,
-                                  color: primaryPurple,
-                                  child: ListView.builder(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      6,
-                                      16,
-                                      24,
-                                    ),
-                                    itemCount: filtered.length,
-                                    itemBuilder: (_, idx) =>
-                                        _buildHistoryCard(filtered[idx]),
-                                  ),
-                                ),
-                        ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: darkText),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryPurple,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: _loadHistory,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
                       ),
+                    ),
+                  )
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: filtered.isEmpty
+                          ? _buildEmptyOrInfoState()
+                          : RefreshIndicator(
+                              onRefresh: _loadHistory,
+                              color: primaryPurple,
+                              child: ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  6,
+                                  16,
+                                  24,
+                                ),
+                                itemCount: filtered.length,
+                                itemBuilder: (_, idx) =>
+                                    _buildHistoryCard(filtered[idx]),
+                              ),
+                            ),
+                    ),
+                  ),
           ),
         ],
       ),

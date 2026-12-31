@@ -47,7 +47,9 @@ class ErrorStateWidget extends StatelessWidget {
               child: Text(
                 errorMessage,
                 textAlign: TextAlign.center,
-                style: AppTheme.bodyMedium.copyWith(color: AppTheme.textSecondary),
+                style: AppTheme.bodyMedium.copyWith(
+                  color: AppTheme.textSecondary,
+                ),
               ),
             ),
             if (onRetry != null) ...[

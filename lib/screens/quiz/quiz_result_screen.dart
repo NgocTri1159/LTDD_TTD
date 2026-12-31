@@ -53,8 +53,10 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
   bool _isLoadingWrongReview = false;
 
   int get _wrongOrSkippedCount =>
-      (widget.result.totalQuestions - widget.result.correctCount)
-          .clamp(0, widget.result.totalQuestions);
+      (widget.result.totalQuestions - widget.result.correctCount).clamp(
+        0,
+        widget.result.totalQuestions,
+      );
 
   Future<void> _retryWrongQuestions() async {
     if (_isLoadingWrongReview) return;
@@ -63,8 +65,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
     try {
       final wrongQuestions = <QuestionModel>[];
       try {
-        final details =
-            await QuizService.getAttemptReview(widget.result.attemptId);
+        final details = await QuizService.getAttemptReview(
+          widget.result.attemptId,
+        );
         for (final d in details) {
           if (d.laDung != true && d.cauHoi != null) {
             wrongQuestions.add(d.cauHoi!);
@@ -79,7 +82,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               .where((a) => a.laDung)
               .map((a) => a.id)
               .toSet();
-          final isRight = correctIds.isNotEmpty &&
+          final isRight =
+              correctIds.isNotEmpty &&
               chosen.length == correctIds.length &&
               correctIds.containsAll(chosen);
           if (!isRight) wrongQuestions.add(q);
@@ -135,8 +139,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
       _subscribeRoomMatchStandings();
       _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
         final hasOpponent = _roomStandings.any((p) => p['isMe'] != true);
-        final allFinished = hasOpponent &&
-            _roomStandings.every((p) => p['finished'] == true);
+        final allFinished =
+            hasOpponent && _roomStandings.every((p) => p['finished'] == true);
         if (allFinished) {
           _pollTimer?.cancel();
           return;
@@ -211,16 +215,15 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
         final profile = m['nguoi_dung'] is Map
             ? Map<String, dynamic>.from(m['nguoi_dung'] as Map)
             : <String, dynamic>{};
-        final rawName =
-            (profile['ten_hien_thi'] ?? profile['ho_ten'] ?? '')
-                .toString()
-                .trim();
+        final rawName = (profile['ten_hien_thi'] ?? profile['ho_ten'] ?? '')
+            .toString()
+            .trim();
         final email = (profile['email'] ?? '').toString().trim();
         final name = uid == _currentUid
             ? 'Bạn'
             : (rawName.isNotEmpty
-                ? rawName
-                : (email.contains('@') ? email.split('@').first : 'Đối thủ'));
+                  ? rawName
+                  : (email.contains('@') ? email.split('@').first : 'Đối thủ'));
 
         int? correctCount;
         int? totalQuestions;
@@ -249,7 +252,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
             final startedAt = row['bat_dau_luc'] != null
                 ? DateTime.tryParse(row['bat_dau_luc'].toString())
                 : null;
-            final isAfterRoom = roomCreatedAt == null ||
+            final isAfterRoom =
+                roomCreatedAt == null ||
                 startedAt == null ||
                 !startedAt.isBefore(
                   roomCreatedAt.subtract(const Duration(minutes: 5)),
@@ -257,7 +261,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
             if ((status == 'hoan_thanh' || status == 'qua_gio') &&
                 isAfterRoom) {
               correctCount = (row['so_cau_dung'] as num?)?.toInt() ?? 0;
-              totalQuestions = (row['tong_so_cau'] as num?)?.toInt() ??
+              totalQuestions =
+                  (row['tong_so_cau'] as num?)?.toInt() ??
                   widget.result.totalQuestions;
               timeSpent = (row['thoi_gian_lam_bai_giay'] as num?)?.toInt() ?? 0;
               finished = true;
@@ -338,8 +343,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
   Widget _buildMatchResultCard() {
     if (!_hasRoom) return const SizedBox.shrink();
 
-    final finishedPlayers =
-        _roomStandings.where((p) => p['finished'] == true).toList();
+    final finishedPlayers = _roomStandings
+        .where((p) => p['finished'] == true)
+        .toList();
     final hasOpponent = _roomStandings.any((p) => p['isMe'] != true);
     final allFinished =
         hasOpponent && finishedPlayers.length == _roomStandings.length;
@@ -448,7 +454,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         ? '${p['correctCount']}/${p['totalQuestions']} câu • ${_formatDuration(t)}'
                         : 'Đang làm bài...',
                     style: TextStyle(
-                      color: finished ? const Color(0xFFDCE0FF) : Colors.white70,
+                      color: finished
+                          ? const Color(0xFFDCE0FF)
+                          : Colors.white70,
                       fontWeight: FontWeight.w700,
                       fontSize: 12.5,
                     ),
@@ -462,10 +470,11 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: (_rankUpdate!.delta >= 0
-                        ? const Color(0xFF22C55E)
-                        : const Color(0xFFEF4444))
-                    .withValues(alpha: 0.22),
+                color:
+                    (_rankUpdate!.delta >= 0
+                            ? const Color(0xFF22C55E)
+                            : const Color(0xFFEF4444))
+                        .withValues(alpha: 0.22),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _rankUpdate!.delta >= 0
@@ -573,9 +582,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
         setState(() => _isRetrying = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              e.toString().replaceFirst('Exception: ', ''),
-            ),
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
             backgroundColor: const Color(0xFFE53935),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -592,9 +599,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
         content: const Text('Không tìm thấy thông tin đề thi để làm lại.'),
         backgroundColor: const Color(0xFFE53935),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -709,7 +714,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                             .where((a) => a.laDung)
                             .map((a) => a.id)
                             .toSet();
-                        isRight = correctIds.isNotEmpty &&
+                        isRight =
+                            correctIds.isNotEmpty &&
                             chosenIds.length == correctIds.length &&
                             correctIds.containsAll(chosenIds);
                       }
@@ -725,8 +731,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                           border: Border.all(
                             color: isRight
                                 ? const Color(0xFF10B981).withValues(alpha: 0.4)
-                                : const Color(0xFFEF4444)
-                                    .withValues(alpha: 0.4),
+                                : const Color(
+                                    0xFFEF4444,
+                                  ).withValues(alpha: 0.4),
                           ),
                         ),
                         child: Column(
@@ -852,328 +859,259 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF5552E8),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(flex: 2),
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
-                child: const Icon(
-                  Icons.emoji_events_rounded,
-                  size: 96,
-                  color: Color(0xFFFFC107),
+        // Cuộn được khi nội dung dài hơn màn hình, căn giữa khi ngắn hơn
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 40).clamp(
+                  0.0,
+                  double.infinity,
                 ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                widget.result.isOverdue
-                    ? 'Đã hết giờ làm bài!'
-                    : 'Bạn đã hoàn thành!',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFFB72B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.examTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
-              ),
-              const SizedBox(height: 18),
-              _buildMatchResultCard(),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _StatColumn(
-                          icon: Icons.star_rounded,
-                          iconColor: const Color(0xFFFBBF24),
-                          label: 'Điểm số',
-                          value: _formatScore(),
-                        ),
-                      ),
-                      VerticalDivider(
-                        color: Colors.grey.shade200,
-                        thickness: 1,
-                        width: 1,
-                      ),
-                      Expanded(
-                        child: _StatColumn(
-                          icon: Icons.check_box_rounded,
-                          iconColor: const Color(0xFF10B981),
-                          label: 'Số câu đúng',
-                          value:
-                              '${widget.result.correctCount}/${widget.result.totalQuestions}',
-                        ),
-                      ),
-                      VerticalDivider(
-                        color: Colors.grey.shade200,
-                        thickness: 1,
-                        width: 1,
-                      ),
-                      Expanded(
-                        child: _StatColumn(
-                          icon: Icons.access_time_filled_rounded,
-                          iconColor: const Color(0xFF3B82F6),
-                          label: 'Thời gian hoàn thành',
-                          value:
-                              _formatDuration(widget.result.timeSpentSeconds),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF59E0B),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                  ),
-                  onPressed: _showReviewModal,
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Xem đáp án',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, size: 20),
-                    ],
-                  ),
-                ),
-              ),
-              if (_wrongOrSkippedCount > 0) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                    onPressed:
-                        _isLoadingWrongReview ? null : _retryWrongQuestions,
-                    icon: _isLoadingWrongReview
-                        ? const SizedBox(
-                            width: 17,
-                            height: 17,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.replay_rounded, size: 20),
-                    label: Text(
-                      'Ôn lại $_wrongOrSkippedCount câu làm sai',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              if ((widget.examId ?? widget.exam?.id ?? '').trim().isNotEmpty) ...[
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.14),
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ExamLeaderboardScreen(
-                            examId: (widget.examId ?? widget.exam!.id).trim(),
-                            examTitle: widget.examTitle,
-                            subjectName:
-                                widget.subjectName ?? widget.exam?.tenMonHoc,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.leaderboard_rounded,
-                      color: Color(0xFFFFD54F),
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Bảng xếp hạng bộ đề',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.14),
-                    foregroundColor: Colors.white,
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.65),
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                  ),
-                  onPressed: _openQuizReview,
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.star_rate_rounded,
-                        color: Color(0xFFFFC107),
-                        size: 22,
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Đánh giá bộ đề',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFEEF2FF),
-                          foregroundColor: const Color(0xFF5552E8),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(25),
-                          ),
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                    child: const Icon(
+                      Icons.emoji_events_rounded,
+                      size: 68,
+                      color: Color(0xFFFFC107),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    widget.result.isOverdue
+                        ? 'Đã hết giờ làm bài!'
+                        : 'Bạn đã hoàn thành!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFFFB72B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.examTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _buildMatchResultCard(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 20,
+                      horizontal: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
                         ),
-                        onPressed: _isRetrying ? null : _handleRetry,
-                        icon: _isRetrying
-                            ? const SizedBox(
-                                width: 17,
-                                height: 17,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Color(0xFF5552E8),
-                                ),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 19),
-                        label: const Text(
-                          'Làm lại',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.bold,
+                      ],
+                    ),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _StatColumn(
+                              icon: Icons.star_rounded,
+                              iconColor: const Color(0xFFFBBF24),
+                              label: 'Điểm số',
+                              value: _formatScore(),
+                            ),
                           ),
-                        ),
+                          VerticalDivider(
+                            color: Colors.grey.shade200,
+                            thickness: 1,
+                            width: 1,
+                          ),
+                          Expanded(
+                            child: _StatColumn(
+                              icon: Icons.check_box_rounded,
+                              iconColor: const Color(0xFF10B981),
+                              label: 'Số câu đúng',
+                              value:
+                                  '${widget.result.correctCount}/${widget.result.totalQuestions}',
+                            ),
+                          ),
+                          VerticalDivider(
+                            color: Colors.grey.shade200,
+                            thickness: 1,
+                            width: 1,
+                          ),
+                          Expanded(
+                            child: _StatColumn(
+                              icon: Icons.access_time_filled_rounded,
+                              iconColor: const Color(0xFF3B82F6),
+                              label: 'Thời gian hoàn thành',
+                              value: _formatDuration(
+                                widget.result.timeSpentSeconds,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1E293B),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(25),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(context)
-                              .popUntil((route) => route.isFirst);
-                        },
-                        icon: const Icon(Icons.home_rounded, size: 19),
-                        label: const Text(
-                          'Trang chủ',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 20),
+                  _buildActionButtons(),
                 ],
               ),
-              const Spacer(flex: 3),
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButtons() {
+    final examId = (widget.examId ?? widget.exam?.id ?? '').trim();
+    final outlineBg = Colors.white.withValues(alpha: 0.14);
+
+    return Column(
+      children: [
+        _actionRow([
+          _actionButton(
+            icon: Icons.fact_check_rounded,
+            label: 'Xem đáp án',
+            background: const Color(0xFFF59E0B),
+            onPressed: _showReviewModal,
+          ),
+          if (_wrongOrSkippedCount > 0)
+            _actionButton(
+              icon: Icons.replay_rounded,
+              label: 'Ôn $_wrongOrSkippedCount câu sai',
+              background: const Color(0xFFEF4444),
+              busy: _isLoadingWrongReview,
+              onPressed: _retryWrongQuestions,
+            ),
+        ]),
+        const SizedBox(height: 10),
+        _actionRow([
+          if (examId.isNotEmpty)
+            _actionButton(
+              icon: Icons.leaderboard_rounded,
+              iconColor: const Color(0xFFFFD54F),
+              label: 'Xếp hạng',
+              background: outlineBg,
+              outlined: true,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ExamLeaderboardScreen(
+                      examId: examId,
+                      examTitle: widget.examTitle,
+                      subjectName: widget.subjectName ?? widget.exam?.tenMonHoc,
+                    ),
+                  ),
+                );
+              },
+            ),
+          _actionButton(
+            icon: Icons.star_rate_rounded,
+            iconColor: const Color(0xFFFFC107),
+            label: 'Đánh giá',
+            background: outlineBg,
+            outlined: true,
+            onPressed: _openQuizReview,
+          ),
+        ]),
+        const SizedBox(height: 10),
+        _actionRow([
+          _actionButton(
+            icon: Icons.refresh_rounded,
+            label: 'Làm lại',
+            background: const Color(0xFFEEF2FF),
+            foreground: const Color(0xFF5552E8),
+            busy: _isRetrying,
+            onPressed: _handleRetry,
+          ),
+          _actionButton(
+            icon: Icons.home_rounded,
+            label: 'Trang chủ',
+            background: Colors.white,
+            foreground: const Color(0xFF1E293B),
+            onPressed: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+          ),
+        ]),
+      ],
+    );
+  }
+
+  Widget _actionRow(List<Widget> buttons) {
+    return Row(
+      children: [
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(child: buttons[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _actionButton({
+    required IconData icon,
+    required String label,
+    required Color background,
+    required VoidCallback onPressed,
+    Color foreground = Colors.white,
+    Color? iconColor,
+    bool outlined = false,
+    bool busy = false,
+  }) {
+    return SizedBox(
+      height: 44,
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          side: outlined
+              ? BorderSide(
+                  color: Colors.white.withValues(alpha: 0.65),
+                  width: 1.5,
+                )
+              : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: busy ? null : onPressed,
+        icon: busy
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: foreground,
+                ),
+              )
+            : Icon(icon, size: 18, color: iconColor),
+        label: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
       ),
     );

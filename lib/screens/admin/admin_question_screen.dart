@@ -77,9 +77,7 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
   Future<void> _openAddQuestion() async {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (context) => const AdminQuestionFormScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const AdminQuestionFormScreen()),
     );
 
     if (result == true && mounted) {
@@ -336,8 +334,9 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
         children: options.map((item) {
           final String? value = item['value'];
           final bool isSelected = _selectedDifficulty == value;
-          final Color activeColor =
-              value == null ? primaryPurple : _difficultyColor(value);
+          final Color activeColor = value == null
+              ? primaryPurple
+              : _difficultyColor(value);
 
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -354,14 +353,10 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? activeColor
-                      : const Color(0xFFF5F7FD),
+                  color: isSelected ? activeColor : const Color(0xFFF5F7FD),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isSelected
-                        ? activeColor
-                        : const Color(0xFFE1E5F5),
+                    color: isSelected ? activeColor : const Color(0xFFE1E5F5),
                   ),
                 ),
                 child: Row(
@@ -429,8 +424,8 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
 
               final safeSelectedSubjectId =
                   subjects.any((s) => s.id == _selectedSubjectId)
-                      ? _selectedSubjectId
-                      : null;
+                  ? _selectedSubjectId
+                  : null;
 
               return DropdownButtonFormField<String?>(
                 key: ValueKey(
@@ -715,9 +710,9 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
               Material(
                 type: MaterialType.transparency,
                 child: Theme(
-                  data: Theme.of(context).copyWith(
-                    dividerColor: Colors.transparent,
-                  ),
+                  data: Theme.of(
+                    context,
+                  ).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     childrenPadding: const EdgeInsets.only(bottom: 4),
@@ -776,8 +771,9 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  color:
-                                      answer.laDung ? Colors.white : mutedText,
+                                  color: answer.laDung
+                                      ? Colors.white
+                                      : mutedText,
                                 ),
                               ),
                             ),
@@ -992,8 +988,9 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                                           backgroundColor: primaryPurple,
                                           foregroundColor: Colors.white,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
                                         onPressed: _resetFilters,
@@ -1009,11 +1006,9 @@ class _AdminQuestionScreenState extends State<AdminQuestionScreen> {
                               )
                             else
                               ...questions.asMap().entries.map(
-                                    (entry) => _buildQuestionCard(
-                                      entry.value,
-                                      entry.key,
-                                    ),
-                                  ),
+                                (entry) =>
+                                    _buildQuestionCard(entry.value, entry.key),
+                              ),
                           ],
                         ),
                       ),

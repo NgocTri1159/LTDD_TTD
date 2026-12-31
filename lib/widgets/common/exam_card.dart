@@ -8,11 +8,7 @@ class ExamCard extends StatelessWidget {
   final ExamModel exam;
   final VoidCallback? onTap;
 
-  const ExamCard({
-    super.key,
-    required this.exam,
-    this.onTap,
-  });
+  const ExamCard({super.key, required this.exam, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +131,8 @@ class ExamCard extends StatelessWidget {
                         color: AppTheme.textMuted,
                       ),
                     ),
-                    if (exam.soLuongCauHoi != null && exam.soLuongCauHoi! > 0) ...[
+                    if (exam.soLuongCauHoi != null &&
+                        exam.soLuongCauHoi! > 0) ...[
                       const SizedBox(width: 14),
                       const Icon(
                         Icons.help_outline_rounded,

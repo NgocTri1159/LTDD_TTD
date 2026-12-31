@@ -9,9 +9,8 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   GoogleSignIn? _googleSignInInstance;
 
-  GoogleSignIn get _googleSignIn => _googleSignInInstance ??= GoogleSignIn(
-        scopes: ['email', 'profile'],
-      );
+  GoogleSignIn get _googleSignIn =>
+      _googleSignInInstance ??= GoogleSignIn(scopes: ['email', 'profile']);
 
   // Theo dõi trạng thái đăng nhập
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -168,8 +167,8 @@ class AuthService {
       }
 
       // 2. Đồng bộ hồ sơ sang Supabase
-      final displayName = (user.displayName != null &&
-              user.displayName!.trim().isNotEmpty)
+      final displayName =
+          (user.displayName != null && user.displayName!.trim().isNotEmpty)
           ? user.displayName!.trim()
           : (user.email?.split('@').first ?? 'Người dùng QuizMaster');
 
@@ -225,7 +224,9 @@ class AuthService {
         case 'weak-password':
           throw Exception('Mật khẩu mới quá yếu (cần ít nhất 6 ký tự).');
         case 'requires-recent-login':
-          throw Exception('Vui lòng đăng xuất và đăng nhập lại để đổi mật khẩu.');
+          throw Exception(
+            'Vui lòng đăng xuất và đăng nhập lại để đổi mật khẩu.',
+          );
         case 'too-many-requests':
           throw Exception('Bạn thao tác quá nhiều lần. Vui lòng thử lại sau.');
         default:
@@ -254,8 +255,8 @@ class AuthService {
     final user = _auth.currentUser;
     if (user == null || !user.emailVerified) return;
 
-    final displayName = (user.displayName != null &&
-            user.displayName!.trim().isNotEmpty)
+    final displayName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
         ? user.displayName!.trim()
         : (user.email?.split('@').first ?? 'Người dùng QuizMaster');
 

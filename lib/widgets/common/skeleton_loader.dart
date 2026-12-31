@@ -17,13 +17,11 @@ class SkeletonLoader extends StatefulWidget {
     this.shape = BoxShape.rectangle,
   });
 
-  const SkeletonLoader.circle({
-    super.key,
-    required double size,
-  })  : width = size,
-        height = size,
-        borderRadius = null,
-        shape = BoxShape.circle;
+  const SkeletonLoader.circle({super.key, required double size})
+    : width = size,
+      height = size,
+      borderRadius = null,
+      shape = BoxShape.circle;
 
   const SkeletonLoader.card({
     super.key,

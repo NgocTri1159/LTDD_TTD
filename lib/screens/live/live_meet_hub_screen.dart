@@ -89,27 +89,31 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
   void _subscribeDirectory() {
     _directory.connect();
     _directorySubs
-      ..add(_directory.pings.listen((data) {
-        final peerId = (data['peerId'] ?? '').toString().trim();
-        final code = (data['roomCode'] ?? '').toString().trim();
-        if (peerId.isEmpty || code.isEmpty) return;
+      ..add(
+        _directory.pings.listen((data) {
+          final peerId = (data['peerId'] ?? '').toString().trim();
+          final code = (data['roomCode'] ?? '').toString().trim();
+          if (peerId.isEmpty || code.isEmpty) return;
 
-        _memberPings[peerId] = _LiveMemberPing(
-          peerId: peerId,
-          roomCode: code,
-          roomTitle: (data['roomTitle'] ?? 'Phòng #$code').toString().trim(),
-          isPrivate: data['isPrivate'] == true,
-          name: (data['name'] ?? 'Người dùng').toString().trim(),
-          lastSeen: DateTime.now(),
-        );
-        _rebuildActiveRooms();
-      }))
-      ..add(_directory.leaves.listen((data) {
-        final peerId = (data['peerId'] ?? '').toString().trim();
-        if (_memberPings.remove(peerId) != null) {
+          _memberPings[peerId] = _LiveMemberPing(
+            peerId: peerId,
+            roomCode: code,
+            roomTitle: (data['roomTitle'] ?? 'Phòng #$code').toString().trim(),
+            isPrivate: data['isPrivate'] == true,
+            name: (data['name'] ?? 'Người dùng').toString().trim(),
+            lastSeen: DateTime.now(),
+          );
           _rebuildActiveRooms();
-        }
-      }))
+        }),
+      )
+      ..add(
+        _directory.leaves.listen((data) {
+          final peerId = (data['peerId'] ?? '').toString().trim();
+          if (_memberPings.remove(peerId) != null) {
+            _rebuildActiveRooms();
+          }
+        }),
+      )
       ..add(_directory.ready.listen((_) => _directory.discover()));
     // Kênh đã sẵn sàng từ lần mở trước thì hỏi ngay
     _directory.discover();
@@ -348,10 +352,12 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
     final border = isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
-    final textPrimary =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final textSub =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
 
     return Scaffold(
       backgroundColor: pageBg,
@@ -534,7 +540,10 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
                                   _createPrivate
                                       ? 'Chỉ người có mật khẩu mới vào được phòng'
                                       : 'Mọi người đều có thể nhìn thấy & tham gia ngay',
-                                  style: TextStyle(fontSize: 12, color: textSub),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: textSub,
+                                  ),
                                 ),
                                 secondary: Icon(
                                   _createPrivate
@@ -675,8 +684,9 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626)
-                                  .withValues(alpha: 0.12),
+                              color: const Color(
+                                0xFFDC2626,
+                              ).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Row(
@@ -729,7 +739,10 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
                               Text(
                                 'Hãy tạo phòng mới phía trên để bắt đầu học nhóm!',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12.5, color: textSub),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: textSub,
+                                ),
                               ),
                             ],
                           ),
@@ -792,10 +805,12 @@ class _LiveMeetHubScreenState extends State<LiveMeetHubScreen> {
                                             ),
                                             decoration: BoxDecoration(
                                               color: room.isPrivate
-                                                  ? const Color(0xFFD97706)
-                                                      .withValues(alpha: 0.14)
-                                                  : const Color(0xFF16A34A)
-                                                      .withValues(alpha: 0.14),
+                                                  ? const Color(
+                                                      0xFFD97706,
+                                                    ).withValues(alpha: 0.14)
+                                                  : const Color(
+                                                      0xFF16A34A,
+                                                    ).withValues(alpha: 0.14),
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                             ),

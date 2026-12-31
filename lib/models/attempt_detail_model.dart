@@ -35,9 +35,11 @@ class AttemptDetailModel {
     List<SelectedAnswerModel> selected = [];
     if (json['dap_an_da_chon'] is List) {
       selected = (json['dap_an_da_chon'] as List)
-          .map((item) => SelectedAnswerModel.fromJson(
-                Map<String, dynamic>.from(item as Map),
-              ))
+          .map(
+            (item) => SelectedAnswerModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
 

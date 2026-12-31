@@ -8,7 +8,7 @@ import '../services/auth_service.dart';
 /// View chỉ gửi dữ liệu và hiển thị kết quả; Controller gọi AuthService.
 class AuthController extends ChangeNotifier {
   AuthController({AuthService? authService})
-      : _authService = authService ?? AuthService();
+    : _authService = authService ?? AuthService();
 
   final AuthService _authService;
 
@@ -64,10 +64,7 @@ class AuthController extends ChangeNotifier {
 
     _setLoading(true);
     try {
-      await _authService.login(
-        email: normalizedEmail,
-        password: password,
-      );
+      await _authService.login(email: normalizedEmail, password: password);
       return const AuthActionResult.success('Đăng nhập thành công!');
     } on FirebaseAuthException catch (error) {
       return AuthActionResult.failure(_loginErrorMessage(error));
@@ -107,21 +104,15 @@ class AuthController extends ChangeNotifier {
         normalizedEmail.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
-      return const AuthActionResult.failure(
-        'Vui lòng nhập đầy đủ thông tin',
-      );
+      return const AuthActionResult.failure('Vui lòng nhập đầy đủ thông tin');
     }
 
     if (password.length < 6) {
-      return const AuthActionResult.failure(
-        'Mật khẩu phải có ít nhất 6 ký tự',
-      );
+      return const AuthActionResult.failure('Mật khẩu phải có ít nhất 6 ký tự');
     }
 
     if (password != confirmPassword) {
-      return const AuthActionResult.failure(
-        'Mật khẩu xác nhận không khớp',
-      );
+      return const AuthActionResult.failure('Mật khẩu xác nhận không khớp');
     }
 
     _setLoading(true);
@@ -155,9 +146,7 @@ class AuthController extends ChangeNotifier {
     _setLoading(true);
     try {
       await _authService.resetPassword(normalizedEmail);
-      return const AuthActionResult.success(
-        'Đã gửi email đặt lại mật khẩu.',
-      );
+      return const AuthActionResult.success('Đã gửi email đặt lại mật khẩu.');
     } on FirebaseAuthException catch (error) {
       return AuthActionResult.failure(
         error.message ?? 'Không thể gửi email đặt lại mật khẩu.',
@@ -183,9 +172,7 @@ class AuthController extends ChangeNotifier {
       final isVerified = _authService.currentUser?.emailVerified ?? false;
       if (isVerified) {
         await _authService.syncVerifiedUserProfile();
-        return const AuthActionResult.success(
-          'Xác minh email thành công!',
-        );
+        return const AuthActionResult.success('Xác minh email thành công!');
       }
       return const AuthActionResult.failure(
         'Bạn chưa xác minh email. Hãy kiểm tra hộp thư.',
@@ -195,9 +182,7 @@ class AuthController extends ChangeNotifier {
         'Lỗi Firebase: ${error.message ?? error.code}',
       );
     } catch (error) {
-      return AuthActionResult.failure(
-        'Không thể kiểm tra xác minh: $error',
-      );
+      return AuthActionResult.failure('Không thể kiểm tra xác minh: $error');
     } finally {
       _setCheckingVerification(false);
     }

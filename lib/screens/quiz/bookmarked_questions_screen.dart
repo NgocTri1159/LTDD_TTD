@@ -19,12 +19,15 @@ class BookmarkedQuestionsScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
-    final textColor =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF64748B);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
+    final textColor = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF64748B);
 
     return Scaffold(
       backgroundColor: pageBg,
@@ -156,7 +159,10 @@ class BookmarkedQuestionsScreen extends StatelessWidget {
                                       ),
                                     );
                                   },
-                                  icon: const Icon(Icons.style_rounded, size: 18),
+                                  icon: const Icon(
+                                    Icons.style_rounded,
+                                    size: 18,
+                                  ),
                                   label: const Text('Học Flashcard'),
                                 ),
                               ),

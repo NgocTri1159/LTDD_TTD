@@ -54,8 +54,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    final fallbackName = (user.displayName != null &&
-            user.displayName!.trim().isNotEmpty)
+    final fallbackName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
         ? user.displayName!.trim()
         : (user.email?.split('@').first ?? 'Player');
 
@@ -90,8 +90,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (row != null && mounted) {
         final dbName = (row['ten_hien_thi'] ?? row['ho_ten'] ?? '').toString();
-        final dbAvatar =
-            (row['anh_dai_dien'] ?? row['avatar_url'] ?? '').toString();
+        final dbAvatar = (row['anh_dai_dien'] ?? row['avatar_url'] ?? '')
+            .toString();
         final dbBio = (row['mo_ta'] ?? '').toString();
         final dbLevel = int.tryParse((row['cap_do'] ?? '1').toString()) ?? 1;
         final dbExp =
@@ -156,12 +156,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         duration: Duration(seconds: isError ? 4 : 2),
         action: isError
@@ -296,11 +295,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       final Uint8List bytes = await pickedFile.readAsBytes();
       final ext = pickedFile.name.split('.').last.toLowerCase();
-      final safeExt = ['jpg', 'jpeg', 'png', 'webp'].contains(ext) ? ext : 'png';
+      final safeExt = ['jpg', 'jpeg', 'png', 'webp'].contains(ext)
+          ? ext
+          : 'png';
       final filePath =
           'avatars/${user.uid}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await _supabase.storage.from('avatars').uploadBinary(
+      await _supabase.storage
+          .from('avatars')
+          .uploadBinary(
             filePath,
             bytes,
             fileOptions: FileOptions(
@@ -309,7 +312,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
 
-      final publicUrl = _supabase.storage.from('avatars').getPublicUrl(filePath);
+      final publicUrl = _supabase.storage
+          .from('avatars')
+          .getPublicUrl(filePath);
 
       await _saveProfileToSupabase(newAvatarUrl: publicUrl);
     } catch (e) {
@@ -465,9 +470,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: pageBg,
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: primaryPurple),
-            )
+          ? const Center(child: CircularProgressIndicator(color: primaryPurple))
           : Stack(
               children: [
                 SingleChildScrollView(
@@ -521,9 +524,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 end: Alignment.bottomRight,
                 colors: [primaryPurple, secondaryPurple],
               ),
-              borderRadius: BorderRadius.vertical(
-                bottom: Radius.circular(32),
-              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
             ),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
@@ -807,8 +808,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: rankColor,
                   borderRadius: BorderRadius.circular(14),
@@ -901,8 +904,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         value: _levelProgress,
                         minHeight: 9,
                         backgroundColor: cardLavender,
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(primaryPurple),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          primaryPurple,
+                        ),
                       ),
                     ),
                   ],
@@ -960,8 +964,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: _showEditBioDialog,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: cardLavender,
                     borderRadius: BorderRadius.circular(10),
@@ -969,11 +975,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.edit_rounded,
-                        size: 14,
-                        color: primaryPurple,
-                      ),
+                      Icon(Icons.edit_rounded, size: 14, color: primaryPurple),
                       SizedBox(width: 4),
                       Text(
                         'Sửa',
@@ -1056,8 +1058,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: cardLavender,
                   borderRadius: BorderRadius.circular(10),
@@ -1087,7 +1091,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             itemBuilder: (_, idx) {
               final item = _achievements[idx];
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: item.unlocked
                       ? item.color.withValues(alpha: 0.1)
@@ -1105,7 +1112,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: item.unlocked ? item.color : Colors.grey.shade400,
+                        color: item.unlocked
+                            ? item.color
+                            : Colors.grey.shade400,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(

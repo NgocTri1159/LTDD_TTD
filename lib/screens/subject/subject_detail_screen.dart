@@ -63,9 +63,12 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(newStatus ? 'Môn học đã được mở.' : 'Môn học đã bị khóa.'),
-          backgroundColor:
-              newStatus ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+          content: Text(
+            newStatus ? 'Môn học đã được mở.' : 'Môn học đã bị khóa.',
+          ),
+          backgroundColor: newStatus
+              ? const Color(0xFF16A34A)
+              : const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -118,9 +121,7 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
         key.contains('liter')) {
       return (icon: Icons.auto_stories_rounded, color: const Color(0xFFE11D48));
     }
-    if (key.contains('lịch sử') ||
-        key.contains('sử') ||
-        key.contains('hist')) {
+    if (key.contains('lịch sử') || key.contains('sử') || key.contains('hist')) {
       return (
         icon: Icons.account_balance_rounded,
         color: const Color(0xFFB45309),
@@ -173,11 +174,7 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
         textAlign: TextAlign.center,
       );
     }
-    return Icon(
-      fallbackIcon,
-      color: color,
-      size: 42,
-    );
+    return Icon(fallbackIcon, color: color, size: 42);
   }
 
   Widget _buildInfoChip({
@@ -216,10 +213,12 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
     final pageBg = isDark ? AppTheme.darkBackground : const Color(0xFFF6F7FC);
     final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
     final borderColor = isDark ? Colors.white12 : const Color(0xFFE4E7F5);
-    final textPrimary =
-        isDark ? AppTheme.darkTextPrimary : const Color(0xFF1E1E2C);
-    final textSub =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
+    final textPrimary = isDark
+        ? AppTheme.darkTextPrimary
+        : const Color(0xFF1E1E2C);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -528,10 +527,12 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
                                                 : const Color(0xFF16A34A),
                                             side: BorderSide(
                                               color: subject.trangThai
-                                                  ? const Color(0xFFDC2626)
-                                                      .withValues(alpha: 0.6)
-                                                  : const Color(0xFF16A34A)
-                                                      .withValues(alpha: 0.6),
+                                                  ? const Color(
+                                                      0xFFDC2626,
+                                                    ).withValues(alpha: 0.6)
+                                                  : const Color(
+                                                      0xFF16A34A,
+                                                    ).withValues(alpha: 0.6),
                                             ),
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
@@ -544,12 +545,13 @@ class _SubjectDetailScreenState extends State<SubjectDetailScreen> {
                                                   height: 16,
                                                   child:
                                                       CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                  ),
+                                                        strokeWidth: 2,
+                                                      ),
                                                 )
                                               : Icon(
                                                   subject.trangThai
-                                                      ? Icons.lock_outline_rounded
+                                                      ? Icons
+                                                            .lock_outline_rounded
                                                       : Icons.lock_open_rounded,
                                                   size: 19,
                                                 ),

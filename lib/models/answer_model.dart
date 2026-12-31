@@ -4,7 +4,8 @@ class AnswerModel {
   final String cauHoiId;
   final String noiDung;
   final String? hinhAnhUrl;
-  final bool laDung; // Lưu ý: khi gửi câu hỏi cho thí sinh làm bài, trường này không được lộ.
+  final bool
+  laDung; // Lưu ý: khi gửi câu hỏi cho thí sinh làm bài, trường này không được lộ.
   final int thuTu;
   final Map<String, dynamic> duLieuBoSung;
   final DateTime? ngayTao;

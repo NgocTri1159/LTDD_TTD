@@ -2,8 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseService {
-  static const String supabaseUrl =
-      'https://hjtqxdnrnpudvjqaqiru.supabase.co';
+  static const String supabaseUrl = 'https://hjtqxdnrnpudvjqaqiru.supabase.co';
 
   static const String supabasePublishableKey =
       'sb_publishable_adxCVKISmOYbN1aLR21gcg_AA8HAgi4';
@@ -25,9 +24,7 @@ class SupabaseService {
 
   /// Đồng bộ hồ sơ người dùng từ Firebase sang bảng nguoi_dung.
   /// Tự động tạo mới nếu chưa có, không báo lỗi trùng lặp nếu đã tồn tại.
-  static Future<void> syncUserProfile({
-    String? hoTen,
-  }) async {
+  static Future<void> syncUserProfile({String? hoTen}) async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -42,8 +39,8 @@ class SupabaseService {
     final resolvedName = (hoTen != null && hoTen.trim().isNotEmpty)
         ? hoTen.trim()
         : (user.displayName != null && user.displayName!.trim().isNotEmpty)
-            ? user.displayName!.trim()
-            : email.split('@').first;
+        ? user.displayName!.trim()
+        : email.split('@').first;
 
     // 1. Kiểm tra hồ sơ đã tồn tại theo id chưa
     final existingById = await client
@@ -58,9 +55,10 @@ class SupabaseService {
               existingById['anh_dai_dien'].toString().isEmpty) &&
           user.photoURL != null &&
           user.photoURL!.isNotEmpty) {
-        await client.from('nguoi_dung').update({
-          'anh_dai_dien': user.photoURL,
-        }).eq('id', user.uid);
+        await client
+            .from('nguoi_dung')
+            .update({'anh_dai_dien': user.photoURL})
+            .eq('id', user.uid);
       }
       return;
     }

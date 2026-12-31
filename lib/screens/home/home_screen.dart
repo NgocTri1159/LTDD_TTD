@@ -209,8 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
           .eq('trang_thai', 'dang_cho')
           .eq('rieng_tu', false);
 
-      final allWaiting =
-          core.List<core.Map<String, dynamic>>.from(res as core.List);
+      final allWaiting = core.List<core.Map<String, dynamic>>.from(
+        res as core.List,
+      );
 
       // Lọc các phòng công khai (không mật khẩu), có ít nhất 1 người và chưa đầy
       final availableRooms = allWaiting.where((room) {
@@ -293,9 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handleRandomChallengeExam() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ChallengeMatchmakingScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ChallengeMatchmakingScreen()),
     );
   }
 
@@ -303,9 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openLeaderboardScreen() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const LeaderboardScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const LeaderboardScreen()),
     );
   }
 
@@ -313,9 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openStatisticsScreen() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const StatisticsScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const StatisticsScreen()),
     );
   }
 
@@ -387,11 +382,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final progress = (_todayCompleted / _dailyGoal).clamp(0.0, 1.0);
     final goalReached = _todayCompleted >= _dailyGoal;
     final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E9F5);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFE6E9F5);
     final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF5D617A);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -598,9 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         backgroundColor: darkText,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
@@ -620,9 +615,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      await _supabase
-          .from('thong_bao')
-          .update({'da_doc': true}).eq('id', id);
+      await _supabase.from('thong_bao').update({'da_doc': true}).eq('id', id);
     } catch (e) {
       debugPrint('MARK READ ERROR: $e');
     }
@@ -792,10 +785,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               itemBuilder: (context, index) {
                                 final item = _notifications[index];
                                 final isUnread = item['da_doc'] != true;
-                                final title =
-                                    (item['tieu_de'] ?? 'Thông báo').toString();
-                                final content =
-                                    (item['noi_dung'] ?? '').toString();
+                                final title = (item['tieu_de'] ?? 'Thông báo')
+                                    .toString();
+                                final content = (item['noi_dung'] ?? '')
+                                    .toString();
                                 final type = item['loai']?.toString();
                                 final timeText = _formatTimeAgo(
                                   item['ngay_tao']?.toString(),
@@ -872,10 +865,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       height: 8,
                                                       decoration:
                                                           const BoxDecoration(
-                                                        color:
-                                                            Color(0xFFE53935),
-                                                        shape: BoxShape.circle,
-                                                      ),
+                                                            color: Color(
+                                                              0xFFE53935,
+                                                            ),
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
                                                     ),
                                                 ],
                                               ),
@@ -973,10 +968,12 @@ class _HomeScreenState extends State<HomeScreen> {
           .maybeSingle();
 
       if (row != null && mounted) {
-        final dbName =
-            (row['ten_hien_thi'] ?? row['ho_ten'] ?? '').toString().trim();
-        final dbAvatar =
-            (row['anh_dai_dien'] ?? row['avatar_url'] ?? '').toString().trim();
+        final dbName = (row['ten_hien_thi'] ?? row['ho_ten'] ?? '')
+            .toString()
+            .trim();
+        final dbAvatar = (row['anh_dai_dien'] ?? row['avatar_url'] ?? '')
+            .toString()
+            .trim();
         setState(() {
           _profileName = dbName;
           _profileAvatarUrl = dbAvatar;
@@ -1005,9 +1002,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openProfileScreen() async {
     await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ProfileScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
     if (mounted) {
       await _loadUserProfile();
@@ -1017,9 +1012,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openCreateQuizScreen() async {
     final created = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const CreateQuizScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const CreateQuizScreen()),
     );
     if (created == true && mounted) {
       _loadSubjects();
@@ -1029,18 +1022,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openCreateRoomScreen() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const CreateRoomScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const CreateRoomScreen()),
     );
   }
 
   Future<void> _openRoomListScreen() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const RoomListScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const RoomListScreen()),
     );
   }
 
@@ -1050,11 +1039,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (name == null || acc == null) return const SizedBox.shrink();
 
     final cardBg = isDark ? AppTheme.darkSurface : const Color(0xFFFFFBEB);
-    final borderColor =
-        isDark ? AppTheme.darkCardBorder : const Color(0xFFFDE68A);
+    final borderColor = isDark
+        ? AppTheme.darkCardBorder
+        : const Color(0xFFFDE68A);
     final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF92400E);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF92400E);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -1137,7 +1128,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openMoreFeaturesSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetText = isDark ? AppTheme.darkTextPrimary : darkText;
-    final subColor = isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF5D617A);
 
     final savedCount = BookmarkService.instance.count;
     final items = <core.Map<String, dynamic>>[
@@ -1151,9 +1144,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Navigator.pop(context);
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const LiveMeetHubScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const LiveMeetHubScreen()),
           );
         },
       },
@@ -1337,10 +1328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                           ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: subColor,
-                          ),
+                          Icon(Icons.chevron_right_rounded, color: subColor),
                         ],
                       ),
                     ),
@@ -1364,8 +1352,9 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
-        final subColor =
-            isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+        final subColor = isDark
+            ? AppTheme.darkTextSecondary
+            : const Color(0xFF5D617A);
 
         return SafeArea(
           child: ConstrainedBox(
@@ -1486,8 +1475,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final exams = await ExamService.getPublishedExams(limit: 50);
-      final validExams =
-          exams.where((e) => (e.soLuongCauHoi ?? 0) > 0).toList();
+      final validExams = exams
+          .where((e) => (e.soLuongCauHoi ?? 0) > 0)
+          .toList();
       final pool = validExams.isNotEmpty ? validExams : exams;
 
       if (pool.isEmpty) {
@@ -1619,15 +1609,15 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: selected
                                   ? primaryPurple.withValues(alpha: 0.12)
                                   : (isDark
-                                      ? AppTheme.darkBackground
-                                      : const Color(0xFFF8F9FF)),
+                                        ? AppTheme.darkBackground
+                                        : const Color(0xFFF8F9FF)),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: selected
                                     ? primaryPurple
                                     : (isDark
-                                        ? AppTheme.darkCardBorder
-                                        : const Color(0xFFE8EAFA)),
+                                          ? AppTheme.darkCardBorder
+                                          : const Color(0xFFE8EAFA)),
                                 width: selected ? 1.6 : 1,
                               ),
                             ),
@@ -1694,8 +1684,9 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         final textColor = isDark ? AppTheme.darkTextPrimary : darkText;
-        final subColor =
-            isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+        final subColor = isDark
+            ? AppTheme.darkTextSecondary
+            : const Color(0xFF5D617A);
 
         final faqs = [
           {
@@ -1823,9 +1814,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openAllSubjects() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const SubjectListScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const SubjectListScreen()),
     );
   }
 
@@ -1834,9 +1823,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Đăng xuất'),
-        content: const Text(
-          'Bạn có chắc chắn muốn đăng xuất khỏi QuizMaster?',
-        ),
+        content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi QuizMaster?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1883,9 +1870,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? Border.all(color: Colors.white, width: 2)
             : null,
       ),
-      child: ClipOval(
-        child: _buildAvatarImage(initial, fontSize),
-      ),
+      child: ClipOval(child: _buildAvatarImage(initial, fontSize)),
     );
   }
 
@@ -2003,10 +1988,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: primaryPurple,
           onRefresh: () async {
             _loadSubjects();
-            await core.Future.wait([
-              _loadNotifications(),
-              _loadStreakStats(),
-            ]);
+            await core.Future.wait([_loadNotifications(), _loadStreakStats()]);
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -2156,9 +2138,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       decoration: const BoxDecoration(
         gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(28),
-        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(
         children: [
@@ -2236,9 +2216,7 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -2366,11 +2344,7 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.white.withValues(alpha: 0.18),
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            icon,
-            color: Colors.white,
-            size: 20,
-          ),
+          child: Icon(icon, color: Colors.white, size: 20),
         ),
       ),
     );
@@ -2481,9 +2455,7 @@ class _HomeScreenState extends State<HomeScreen> {
         key.contains('liter')) {
       return (icon: Icons.auto_stories_rounded, color: const Color(0xFFE11D48));
     }
-    if (key.contains('lịch sử') ||
-        key.contains('sử') ||
-        key.contains('hist')) {
+    if (key.contains('lịch sử') || key.contains('sử') || key.contains('hist')) {
       return (
         icon: Icons.account_balance_rounded,
         color: const Color(0xFFB45309),
@@ -2526,7 +2498,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return fallbackList[rawName.hashCode.abs() % fallbackList.length];
   }
 
-  Widget _buildSubjectIcon(SubjectModel subject, IconData fallbackIcon, Color color) {
+  Widget _buildSubjectIcon(
+    SubjectModel subject,
+    IconData fallbackIcon,
+    Color color,
+  ) {
     final symbol = subject.bieuTuong?.trim();
     if (symbol != null &&
         symbol.isNotEmpty &&
@@ -2538,11 +2514,7 @@ class _HomeScreenState extends State<HomeScreen> {
         textAlign: TextAlign.center,
       );
     }
-    return Icon(
-      fallbackIcon,
-      color: color,
-      size: 27,
-    );
+    return Icon(fallbackIcon, color: color, size: 27);
   }
 
   Widget _buildSubjectGrid(bool isWide) {
@@ -2559,9 +2531,10 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         if (snapshot.hasError) {
-          final errorDetail = snapshot.error
-              .toString()
-              .replaceFirst('Exception: ', '');
+          final errorDetail = snapshot.error.toString().replaceFirst(
+            'Exception: ',
+            '',
+          );
 
           return Container(
             padding: const EdgeInsets.all(16),
@@ -2712,8 +2685,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = isDark ? AppTheme.darkTextPrimary : darkText;
     final cardBg = isDark ? AppTheme.darkSurface : cardLavender;
-    final subColor =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF5D617A);
+    final subColor = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF5D617A);
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -2748,10 +2722,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Row(
                       children: [
-                        _buildUserAvatar(
-                          size: 56,
-                          fontSize: 24,
-                        ),
+                        _buildUserAvatar(size: 56, fontSize: 24),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -2768,10 +2739,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 currentUser?.email ?? '',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: subColor,
-                                ),
+                                style: TextStyle(fontSize: 13, color: subColor),
                               ),
                             ],
                           ),
@@ -2999,8 +2967,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         items[index]['label'] as String,
                         style: TextStyle(
                           fontSize: 11.5,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
                           color: color,
                         ),
                       ),

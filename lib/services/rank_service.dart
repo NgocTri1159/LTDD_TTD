@@ -99,19 +99,19 @@ class RankService {
 
     final int oldPoints =
         int.tryParse((row?['diem_rank'] ?? 0).toString()) ?? 0;
-    final String oldRank =
-        (row?['hang'] ?? getRankFromPoints(oldPoints)).toString().toUpperCase();
+    final String oldRank = (row?['hang'] ?? getRankFromPoints(oldPoints))
+        .toString()
+        .toUpperCase();
 
     // 2. Tính điểm mới (không để âm dưới 0)
-    final int rawDelta = isDraw ? drawPoints : (isWin ? winPoints : -losePoints);
+    final int rawDelta = isDraw
+        ? drawPoints
+        : (isWin ? winPoints : -losePoints);
     final int newPoints = (oldPoints + rawDelta).clamp(0, 999999);
     final String newRank = getRankFromPoints(newPoints);
 
     // 3. Lưu lại lên Supabase
-    final payload = {
-      'diem_rank': newPoints,
-      'hang': newRank,
-    };
+    final payload = {'diem_rank': newPoints, 'hang': newRank};
 
     List updated = [];
     try {

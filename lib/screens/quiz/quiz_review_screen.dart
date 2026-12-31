@@ -191,8 +191,9 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? const Color(0xFFE53935) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFE53935)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -570,10 +571,7 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
             child: const Text(
               'Chưa có đánh giá nào. Hãy là người đầu tiên nhận xét bộ đề này!',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                color: Color(0xFF5D617A),
-              ),
+              style: TextStyle(fontSize: 13.5, color: Color(0xFF5D617A)),
             ),
           )
         else
@@ -583,8 +581,9 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
   }
 
   Widget _buildReviewItemCard(QuizReviewItem item) {
-    final initialChar =
-        item.userName.isNotEmpty ? item.userName[0].toUpperCase() : 'U';
+    final initialChar = item.userName.isNotEmpty
+        ? item.userName[0].toUpperCase()
+        : 'U';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

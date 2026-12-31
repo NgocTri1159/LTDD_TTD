@@ -58,7 +58,8 @@ class ResponsiveContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= ResponsiveLayout.mobileBreakpoint;
+    final isWide =
+        MediaQuery.of(context).size.width >= ResponsiveLayout.mobileBreakpoint;
     final defaultPadding = EdgeInsets.symmetric(
       horizontal: isWide ? 28.0 : 16.0,
       vertical: isWide ? 20.0 : 14.0,
@@ -67,10 +68,7 @@ class ResponsiveContainer extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Padding(
-          padding: padding ?? defaultPadding,
-          child: child,
-        ),
+        child: Padding(padding: padding ?? defaultPadding, child: child),
       ),
     );
   }

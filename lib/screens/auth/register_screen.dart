@@ -39,7 +39,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final confirmPassword = _confirmController.text;
 
     if (fullName.isEmpty) return 'Vui lòng nhập họ và tên.';
-    if (email.isEmpty || !email.contains('@')) return 'Vui lòng nhập email hợp lệ.';
+    if (email.isEmpty || !email.contains('@')) {
+      return 'Vui lòng nhập email hợp lệ.';
+    }
     if (password.length < 6) return 'Mật khẩu phải có ít nhất 6 ký tự.';
     if (password != confirmPassword) return 'Mật khẩu xác nhận không khớp.';
     if (!_agreedToTerms) {
@@ -81,10 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      _showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      _showMessage(e.toString().replaceFirst('Exception: ', ''), isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -114,8 +113,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ],
         ),
-        backgroundColor:
-            isError ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+        backgroundColor: isError
+            ? const Color(0xFFD32F2F)
+            : const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -182,10 +182,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const Text(
           'Tạo tài khoản mới để bắt đầu chinh phục tri thức',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: Color(0xFF5D667D),
-          ),
+          style: TextStyle(fontSize: 13.5, color: Color(0xFF5D667D)),
         ),
       ],
     );
@@ -246,7 +243,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       border: Border.all(color: const Color(0xFFECEEFF)),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF282B78).withValues(alpha: 0.05),
+                          color: const Color(
+                            0xFF282B78,
+                          ).withValues(alpha: 0.05),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -271,7 +270,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          style: const TextStyle(fontSize: 14.5, color: darkText),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            color: darkText,
+                          ),
                           decoration: _inputDecoration(
                             hint: 'Họ và tên',
                             icon: Icons.person_outline_rounded,
@@ -284,7 +286,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          style: const TextStyle(fontSize: 14.5, color: darkText),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            color: darkText,
+                          ),
                           decoration: _inputDecoration(
                             hint: 'Email',
                             icon: Icons.mail_outline_rounded,
@@ -297,7 +302,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _passwordController,
                           obscureText: _obscurePassword,
                           textInputAction: TextInputAction.next,
-                          style: const TextStyle(fontSize: 14.5, color: darkText),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            color: darkText,
+                          ),
                           decoration: _inputDecoration(
                             hint: 'Mật khẩu',
                             icon: Icons.lock_outline_rounded,
@@ -325,7 +333,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           obscureText: _obscureConfirm,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _sendOtp(),
-                          style: const TextStyle(fontSize: 14.5, color: darkText),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            color: darkText,
+                          ),
                           decoration: _inputDecoration(
                             hint: 'Xác nhận mật khẩu',
                             icon: Icons.verified_user_outlined,
@@ -421,8 +432,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ? []
                                 : [
                                     BoxShadow(
-                                      color:
-                                          primaryPurple.withValues(alpha: 0.3),
+                                      color: primaryPurple.withValues(
+                                        alpha: 0.3,
+                                      ),
                                       blurRadius: 14,
                                       offset: const Offset(0, 6),
                                     ),
@@ -433,8 +445,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryPurple,
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  primaryPurple.withValues(alpha: 0.5),
+                              disabledBackgroundColor: primaryPurple.withValues(
+                                alpha: 0.5,
+                              ),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),

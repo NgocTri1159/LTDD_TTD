@@ -1,4 +1,3 @@
-
 /// Model ánh xạ bảng public.mon_hoc trong Supabase.
 class SubjectModel {
   final String id;

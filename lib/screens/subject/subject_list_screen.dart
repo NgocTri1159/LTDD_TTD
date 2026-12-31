@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/subject_model.dart';
@@ -109,16 +108,8 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: symbol != null && symbol.isNotEmpty
-          ? Text(
-              symbol,
-              style: TextStyle(fontSize: size * 0.45),
-              maxLines: 1,
-            )
-          : Icon(
-              Icons.menu_book_rounded,
-              size: size * 0.5,
-              color: color,
-            ),
+          ? Text(symbol, style: TextStyle(fontSize: size * 0.45), maxLines: 1)
+          : Icon(Icons.menu_book_rounded, size: size * 0.5, color: color),
     );
   }
 
@@ -131,9 +122,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
       color: Theme.of(context).cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: color.withAlpha(45),
-        ),
+        side: BorderSide(color: color.withAlpha(45)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -181,10 +170,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: AppTheme.textSecondary,
-              ),
+              Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
             ],
           ),
         ),
@@ -255,10 +241,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
                 SizedBox(height: 4),
                 Text(
                   'Tìm kiếm và lựa chọn môn học để ôn luyện',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
             ),
@@ -266,10 +249,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
           IconButton(
             tooltip: 'Tải lại',
             onPressed: _loadSubjects,
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: Color(0xFF6257E8),
-            ),
+            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF6257E8)),
           ),
         ],
       ),

@@ -104,7 +104,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       try {
         await _supabase
             .from('lich_su_thi')
-            .update({'user_id': resolvedUserId}).eq('user_id', 'guest');
+            .update({'user_id': resolvedUserId})
+            .eq('user_id', 'guest');
       } catch (_) {}
 
       try {
@@ -127,8 +128,9 @@ class _StatisticsScreenState extends State<StatisticsScreen>
           .select('so_cau_dung, tong_so_cau, thoi_gian_lam')
           .or(idFilters);
 
-      final historyList =
-          core.List<core.Map<String, dynamic>>.from(historyRes as core.List);
+      final historyList = core.List<core.Map<String, dynamic>>.from(
+        historyRes as core.List,
+      );
 
       int answered = 0;
       int correct = 0;
@@ -155,8 +157,9 @@ class _StatisticsScreenState extends State<StatisticsScreen>
             .select('so_cau_dung, tong_so_cau, thoi_gian_lam_bai_giay')
             .or(attemptFilters);
 
-        final attemptList =
-            core.List<core.Map<String, dynamic>>.from(attemptRes as core.List);
+        final attemptList = core.List<core.Map<String, dynamic>>.from(
+          attemptRes as core.List,
+        );
 
         matches = attemptList.length;
         for (final item in attemptList) {
@@ -178,13 +181,16 @@ class _StatisticsScreenState extends State<StatisticsScreen>
         myRankTier = _computeTierFromPoints(myRankPoints);
 
         if (userRow != null) {
-          await _supabase.from('nguoi_dung').update({
-            'diem_rank': myRankPoints,
-            'diem_kinh_nghiem': myRankPoints,
-            'tong_diem': correct,
-            'cap_do': myLevel,
-            'hang': myRankTier,
-          }).eq('id', resolvedUserId);
+          await _supabase
+              .from('nguoi_dung')
+              .update({
+                'diem_rank': myRankPoints,
+                'diem_kinh_nghiem': myRankPoints,
+                'tong_diem': correct,
+                'cap_do': myLevel,
+                'hang': myRankTier,
+              })
+              .eq('id', resolvedUserId);
         }
       }
 
@@ -250,8 +256,9 @@ class _StatisticsScreenState extends State<StatisticsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final double accuracy =
-        _totalAnswered > 0 ? (_totalCorrect / _totalAnswered) * 100 : 0.0;
+    final double accuracy = _totalAnswered > 0
+        ? (_totalCorrect / _totalAnswered) * 100
+        : 0.0;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -272,237 +279,227 @@ class _StatisticsScreenState extends State<StatisticsScreen>
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: primaryPurple),
-            )
+          ? const Center(child: CircularProgressIndicator(color: primaryPurple))
           : _errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFE53935)),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _loadStatistics,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryPurple,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              color: primaryPurple,
+              onRefresh: _loadStatistics,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFE53935)),
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: _loadStatistics,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryPurple,
-                            foregroundColor: Colors.white,
+                        // Thẻ nổi bật: Xếp hạng & Cấp độ
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF565CEB), Color(0xFF7B80F7)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryPurple.withValues(alpha: 0.28),
+                                blurRadius: 14,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
                           ),
-                          child: const Text('Thử lại'),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Icon(
+                                  Icons.military_tech_rounded,
+                                  color: Color(0xFFFFD54F),
+                                  size: 38,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Xếp hạng hiện tại',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Top #$_rankPosition • $_rankTier',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$_rankPoints điểm rank • Cấp độ $_level',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 22),
+                        const Text(
+                          'Tổng quan thành tích',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: darkText,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Lưới 4 chỉ số thống kê chính
+                        GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 1.08,
+                          children: [
+                            _buildStatCard(
+                              icon: Icons.leaderboard_rounded,
+                              iconColor: primaryPurple,
+                              bgColor: cardLavender,
+                              title: 'Xếp hạng',
+                              value: '#$_rankPosition',
+                              subtitle: '$_rankTier ($_rankPoints RP)',
+                            ),
+                            _buildStatCard(
+                              icon: Icons.quiz_rounded,
+                              iconColor: const Color(0xFF0288D1),
+                              bgColor: const Color(0xFFE1F5FE),
+                              title: 'Câu hỏi đã trả lời',
+                              value: '$_totalAnswered',
+                              subtitle: 'Đúng $_totalCorrect câu',
+                            ),
+                            _buildStatCard(
+                              icon: Icons.timer_rounded,
+                              iconColor: accentOrange,
+                              bgColor: const Color(0xFFFFF3E0),
+                              title: 'Tổng thời gian chơi',
+                              value: _formatTotalPlayTime(_totalPlaySeconds),
+                              subtitle: 'Qua $_totalMatches lượt thi',
+                            ),
+                            _buildStatCard(
+                              icon: Icons.check_circle_rounded,
+                              iconColor: const Color(0xFF2E7D32),
+                              bgColor: const Color(0xFFE8F5E9),
+                              title: 'Tỷ lệ trả lời đúng',
+                              value: '${accuracy.toStringAsFixed(1)}%',
+                              subtitle: '$_totalCorrect / $_totalAnswered câu',
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Thanh trực quan tỷ lệ chính xác
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFE8EAFA)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Độ chính xác trung bình',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14.5,
+                                      color: darkText,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${accuracy.toStringAsFixed(1)}%',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 15,
+                                      color: Color(0xFF2E7D32),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: (accuracy / 100).clamp(0.0, 1.0),
+                                  minHeight: 10,
+                                  backgroundColor: const Color(0xFFECEEFF),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        Color(0xFF2E7D32),
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                )
-              : RefreshIndicator(
-                  color: primaryPurple,
-                  onRefresh: _loadStatistics,
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(20),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Thẻ nổi bật: Xếp hạng & Cấp độ
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF565CEB),
-                                    Color(0xFF7B80F7),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(22),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        primaryPurple.withValues(alpha: 0.28),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 64,
-                                    height: 64,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    child: const Icon(
-                                      Icons.military_tech_rounded,
-                                      color: Color(0xFFFFD54F),
-                                      size: 38,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Xếp hạng hiện tại',
-                                          style: TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Top #$_rankPosition • $_rankTier',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '$_rankPoints điểm rank • Cấp độ $_level',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 22),
-                            const Text(
-                              'Tổng quan thành tích',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: darkText,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Lưới 4 chỉ số thống kê chính
-                            GridView.count(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 14,
-                              childAspectRatio: 1.08,
-                              children: [
-                                _buildStatCard(
-                                  icon: Icons.leaderboard_rounded,
-                                  iconColor: primaryPurple,
-                                  bgColor: cardLavender,
-                                  title: 'Xếp hạng',
-                                  value: '#$_rankPosition',
-                                  subtitle: '$_rankTier ($_rankPoints RP)',
-                                ),
-                                _buildStatCard(
-                                  icon: Icons.quiz_rounded,
-                                  iconColor: const Color(0xFF0288D1),
-                                  bgColor: const Color(0xFFE1F5FE),
-                                  title: 'Câu hỏi đã trả lời',
-                                  value: '$_totalAnswered',
-                                  subtitle: 'Đúng $_totalCorrect câu',
-                                ),
-                                _buildStatCard(
-                                  icon: Icons.timer_rounded,
-                                  iconColor: accentOrange,
-                                  bgColor: const Color(0xFFFFF3E0),
-                                  title: 'Tổng thời gian chơi',
-                                  value:
-                                      _formatTotalPlayTime(_totalPlaySeconds),
-                                  subtitle: 'Qua $_totalMatches lượt thi',
-                                ),
-                                _buildStatCard(
-                                  icon: Icons.check_circle_rounded,
-                                  iconColor: const Color(0xFF2E7D32),
-                                  bgColor: const Color(0xFFE8F5E9),
-                                  title: 'Tỷ lệ trả lời đúng',
-                                  value: '${accuracy.toStringAsFixed(1)}%',
-                                  subtitle: '$_totalCorrect / $_totalAnswered câu',
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            // Thanh trực quan tỷ lệ chính xác
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(18),
-                                border:
-                                    Border.all(color: const Color(0xFFE8EAFA)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text(
-                                        'Độ chính xác trung bình',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14.5,
-                                          color: darkText,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${accuracy.toStringAsFixed(1)}%',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 15,
-                                          color: Color(0xFF2E7D32),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: LinearProgressIndicator(
-                                      value: (accuracy / 100).clamp(0.0, 1.0),
-                                      minHeight: 10,
-                                      backgroundColor: const Color(0xFFECEEFF),
-                                      valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
-                                        Color(0xFF2E7D32),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
+              ),
+            ),
     );
   }
 
@@ -571,10 +568,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: subText,
-                ),
+                style: const TextStyle(fontSize: 11.5, color: subText),
               ),
             ],
           ),

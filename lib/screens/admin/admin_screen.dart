@@ -118,8 +118,9 @@ class _AdminScreenState extends State<AdminScreen> {
       totalCorrect += (a['so_cau_dung'] as num?)?.toInt() ?? 0;
       totalQuestions += (a['tong_so_cau'] as num?)?.toInt() ?? 0;
     }
-    final avgAcc =
-        totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0.0;
+    final avgAcc = totalQuestions > 0
+        ? (totalCorrect / totalQuestions) * 100
+        : 0.0;
 
     return {
       'users': (results[0] as List).length,
@@ -182,9 +183,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<void> _openImportJson() async {
     final imported = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AdminQuestionImportScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const AdminQuestionImportScreen()),
     );
     if (imported == true && mounted) {
       _refreshStats();
@@ -199,8 +198,9 @@ class _AdminScreenState extends State<AdminScreen> {
     final surface = isDark ? AppTheme.darkSurface : Colors.white;
     final border = isDark ? AppTheme.darkCardBorder : const Color(0xFFE6E8F8);
     final textPrimary = isDark ? AppTheme.darkTextPrimary : darkText;
-    final textSub =
-        isDark ? AppTheme.darkTextSecondary : const Color(0xFF6B708D);
+    final textSub = isDark
+        ? AppTheme.darkTextSecondary
+        : const Color(0xFF6B708D);
 
     return RefreshIndicator(
       color: primaryPurple,
@@ -252,14 +252,18 @@ class _AdminScreenState extends State<AdminScreen> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             crossAxisCount:
-                                MediaQuery.of(context).size.width >= 680 ? 3 : 2,
+                                MediaQuery.of(context).size.width >= 680
+                                ? 3
+                                : 2,
                             crossAxisSpacing: 10,
                             mainAxisSpacing: 10,
                             childAspectRatio: 2.35,
                             children: [
                               _buildStatTile(
                                 label: 'Người dùng',
-                                value: stats != null ? '${stats['users']}' : '—',
+                                value: stats != null
+                                    ? '${stats['users']}'
+                                    : '—',
                                 icon: Icons.people_alt_rounded,
                                 color: const Color(0xFF7B1FA2),
                                 surface: surface,
@@ -269,8 +273,9 @@ class _AdminScreenState extends State<AdminScreen> {
                               ),
                               _buildStatTile(
                                 label: 'Môn học',
-                                value:
-                                    stats != null ? '${stats['subjects']}' : '—',
+                                value: stats != null
+                                    ? '${stats['subjects']}'
+                                    : '—',
                                 icon: Icons.menu_book_rounded,
                                 color: const Color(0xFF0288D1),
                                 surface: surface,
@@ -280,7 +285,9 @@ class _AdminScreenState extends State<AdminScreen> {
                               ),
                               _buildStatTile(
                                 label: 'Bộ đề thi',
-                                value: stats != null ? '${stats['exams']}' : '—',
+                                value: stats != null
+                                    ? '${stats['exams']}'
+                                    : '—',
                                 icon: Icons.library_books_rounded,
                                 color: primaryPurple,
                                 surface: surface,
@@ -290,8 +297,9 @@ class _AdminScreenState extends State<AdminScreen> {
                               ),
                               _buildStatTile(
                                 label: 'Câu hỏi',
-                                value:
-                                    stats != null ? '${stats['questions']}' : '—',
+                                value: stats != null
+                                    ? '${stats['questions']}'
+                                    : '—',
                                 icon: Icons.quiz_rounded,
                                 color: const Color(0xFFF57C00),
                                 surface: surface,
@@ -301,8 +309,9 @@ class _AdminScreenState extends State<AdminScreen> {
                               ),
                               _buildStatTile(
                                 label: 'Lượt làm bài',
-                                value:
-                                    stats != null ? '${stats['attempts']}' : '—',
+                                value: stats != null
+                                    ? '${stats['attempts']}'
+                                    : '—',
                                 icon: Icons.assignment_turned_in_rounded,
                                 color: const Color(0xFF00A86B),
                                 surface: surface,
@@ -348,8 +357,9 @@ class _AdminScreenState extends State<AdminScreen> {
                                   color: primaryPurple,
                                   title: 'Quản lí bộ đề',
                                   subtitle: 'Chuyển sang danh sách bộ đề thi',
-                                  badge:
-                                      stats != null ? '${stats['exams']}' : null,
+                                  badge: stats != null
+                                      ? '${stats['exams']}'
+                                      : null,
                                   textPrimary: textPrimary,
                                   textSub: textSub,
                                   onTap: () => _selectTab(1),
@@ -400,8 +410,9 @@ class _AdminScreenState extends State<AdminScreen> {
                                   subtitle: isSuperAdmin
                                       ? 'Hồ sơ, khóa/mở & nâng quyền Admin'
                                       : 'Xem hồ sơ và khóa/mở tài khoản',
-                                  badge:
-                                      stats != null ? '${stats['users']}' : null,
+                                  badge: stats != null
+                                      ? '${stats['users']}'
+                                      : null,
                                   textPrimary: textPrimary,
                                   textSub: textSub,
                                   onTap: () => _selectTab(4),
@@ -411,7 +422,8 @@ class _AdminScreenState extends State<AdminScreen> {
                                   icon: Icons.flag_rounded,
                                   color: const Color(0xFFDC2626),
                                   title: 'Báo cáo & Góp ý',
-                                  subtitle: 'Xem và xử lý phản hồi từ người dùng',
+                                  subtitle:
+                                      'Xem và xử lý phản hồi từ người dùng',
                                   textPrimary: textPrimary,
                                   textSub: textSub,
                                   onTap: () => _selectTab(5),
@@ -753,8 +765,9 @@ class _AdminScreenState extends State<AdminScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
                           color: color,
                         ),
                       ),

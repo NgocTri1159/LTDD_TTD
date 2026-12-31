@@ -190,10 +190,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
     );
   }
 
-  InputDecoration _inputBoxDecoration({
-    String? hintText,
-    Widget? suffixIcon,
-  }) {
+  InputDecoration _inputBoxDecoration({String? hintText, Widget? suffixIcon}) {
     return InputDecoration(
       hintText: hintText,
       hintStyle: const TextStyle(color: Color(0xFF9AA0BC), fontSize: 13.5),
@@ -281,11 +278,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.visibility_outlined,
-                size: 15,
-                color: previewColor,
-              ),
+              Icon(Icons.visibility_outlined, size: 15, color: previewColor),
               const SizedBox(width: 6),
               Text(
                 'Xem trước hiển thị',
@@ -312,10 +305,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                   ),
                 ),
                 child: symbol.isNotEmpty && symbol.characters.length <= 2
-                    ? Text(
-                        symbol,
-                        style: const TextStyle(fontSize: 27),
-                      )
+                    ? Text(symbol, style: const TextStyle(fontSize: 27))
                     : Icon(
                         Icons.menu_book_rounded,
                         color: previewColor,
@@ -652,9 +642,8 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                                     onTap: _isLoading
                                         ? null
                                         : () => setState(
-                                              () =>
-                                                  _iconController.text = emoji,
-                                            ),
+                                            () => _iconController.text = emoji,
+                                          ),
                                     borderRadius: BorderRadius.circular(10),
                                     child: Container(
                                       width: 42,
@@ -717,8 +706,10 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                                 validator: (value) {
                                   if (value != null &&
                                       value.trim().isNotEmpty) {
-                                    final clean =
-                                        value.trim().replaceAll('#', '');
+                                    final clean = value.trim().replaceAll(
+                                      '#',
+                                      '',
+                                    );
                                     if ((clean.length != 6 &&
                                             clean.length != 8) ||
                                         int.tryParse(clean, radix: 16) ==
@@ -739,15 +730,15 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
 
                                   final isSelected =
                                       _colorController.text.toUpperCase() ==
-                                          hexStr;
+                                      hexStr;
 
                                   return InkWell(
                                     onTap: _isLoading
                                         ? null
                                         : () => setState(
-                                              () => _colorController.text =
-                                                  hexStr,
-                                            ),
+                                            () =>
+                                                _colorController.text = hexStr,
+                                          ),
                                     borderRadius: BorderRadius.circular(18),
                                     child: Container(
                                       width: 36,
@@ -835,13 +826,14 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                                       : const Color(0xFFDC2626),
                                 ),
                               ),
-                            value: _status,
-                            activeTrackColor:
-                                primaryPurple.withValues(alpha: 0.35),
-                            activeThumbColor: primaryPurple,
-                            onChanged: _isLoading
-                                ? null
-                                : (value) => setState(() => _status = value),
+                              value: _status,
+                              activeTrackColor: primaryPurple.withValues(
+                                alpha: 0.35,
+                              ),
+                              activeThumbColor: primaryPurple,
+                              onChanged: _isLoading
+                                  ? null
+                                  : (value) => setState(() => _status = value),
                             ),
                           ),
                         ),
@@ -888,8 +880,9 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                                     backgroundColor: primaryPurple,
                                     foregroundColor: Colors.white,
                                     elevation: 2,
-                                    shadowColor:
-                                        primaryPurple.withValues(alpha: 0.35),
+                                    shadowColor: primaryPurple.withValues(
+                                      alpha: 0.35,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -907,13 +900,12 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                                       : Icon(
                                           _isEditing
                                               ? Icons.save_rounded
-                                              : Icons.add_circle_outline_rounded,
+                                              : Icons
+                                                    .add_circle_outline_rounded,
                                           size: 20,
                                         ),
                                   label: Text(
-                                    _isEditing
-                                        ? 'Lưu thay đổi'
-                                        : 'Tạo môn học',
+                                    _isEditing ? 'Lưu thay đổi' : 'Tạo môn học',
                                     style: const TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w800,

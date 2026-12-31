@@ -31,10 +31,7 @@ class AppLogo extends StatelessWidget {
         shape: shape,
         borderRadius: radius,
         border: showBorder
-            ? Border.all(
-                color: Colors.white.withValues(alpha: 0.9),
-                width: 2.5,
-              )
+            ? Border.all(color: Colors.white.withValues(alpha: 0.9), width: 2.5)
             : null,
         boxShadow: [
           BoxShadow(
@@ -49,10 +46,8 @@ class AppLogo extends StatelessWidget {
         child: Image.asset(
           'assets/images/logo.png',
           fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(
-            Icons.school_rounded,
-            color: Color(0xFF4F5BFF),
-          ),
+          errorBuilder: (_, _, _) =>
+              const Icon(Icons.school_rounded, color: Color(0xFF4F5BFF)),
         ),
       ),
     );

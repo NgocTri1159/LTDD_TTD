@@ -101,10 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 2),
         const Text(
           'Đăng nhập để tiếp tục hành trình',
-          style: TextStyle(
-            fontSize: 13.5,
-            color: Color(0xFF5D667D),
-          ),
+          style: TextStyle(fontSize: 13.5, color: Color(0xFF5D667D)),
         ),
       ],
     );
@@ -151,7 +148,9 @@ class _LoginScreenState extends State<LoginScreen> {
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
                     child: IntrinsicHeight(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,8 +192,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: primaryPurple
-                                              .withValues(alpha: 0.22),
+                                          color: primaryPurple.withValues(
+                                            alpha: 0.22,
+                                          ),
                                           blurRadius: 20,
                                           offset: const Offset(0, -4),
                                         ),
@@ -219,16 +219,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                         padding: const EdgeInsets.all(16),
                                         decoration: BoxDecoration(
                                           color: cardLavender,
-                                          borderRadius:
-                                              BorderRadius.circular(22),
+                                          borderRadius: BorderRadius.circular(
+                                            22,
+                                          ),
                                           border: Border.all(
                                             color: Colors.white,
                                             width: 2,
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF1E1E2C)
-                                                  .withValues(alpha: 0.10),
+                                              color: const Color(
+                                                0xFF1E1E2C,
+                                              ).withValues(alpha: 0.10),
                                               blurRadius: 18,
                                               offset: const Offset(0, 8),
                                             ),
@@ -250,7 +252,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                               ),
                                               decoration: _fieldDecoration(
                                                 hint: 'Địa chỉ Email',
-                                                icon: Icons.mail_outline_rounded,
+                                                icon:
+                                                    Icons.mail_outline_rounded,
                                               ),
                                             ),
                                             const SizedBox(height: 12),
@@ -266,16 +269,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                               ),
                                               decoration: _fieldDecoration(
                                                 hint: 'Mật khẩu',
-                                                icon: Icons.lock_outline_rounded,
+                                                icon:
+                                                    Icons.lock_outline_rounded,
                                                 suffixIcon: IconButton(
                                                   icon: Icon(
                                                     _obscurePassword
                                                         ? Icons
-                                                            .visibility_off_outlined
+                                                              .visibility_off_outlined
                                                         : Icons
-                                                            .visibility_outlined,
-                                                    color:
-                                                        const Color(0xFF8B90A8),
+                                                              .visibility_outlined,
+                                                    color: const Color(
+                                                      0xFF8B90A8,
+                                                    ),
                                                     size: 20,
                                                   ),
                                                   onPressed: () {
@@ -292,12 +297,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                               Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                  vertical: 8,
-                                                ),
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFFFEBEE),
+                                                  color: const Color(
+                                                    0xFFFFEBEE,
+                                                  ),
                                                   borderRadius:
                                                       BorderRadius.circular(10),
                                                 ),
@@ -314,8 +320,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       child: Text(
                                                         _errorMessage!,
                                                         style: const TextStyle(
-                                                          color:
-                                                              Color(0xFFC62828),
+                                                          color: Color(
+                                                            0xFFC62828,
+                                                          ),
                                                           fontSize: 12.5,
                                                           fontWeight:
                                                               FontWeight.w600,
@@ -341,31 +348,35 @@ class _LoginScreenState extends State<LoginScreen> {
                                             decoration: BoxDecoration(
                                               borderRadius:
                                                   BorderRadius.circular(16),
-                                              boxShadow: _authController
-                                                      .isLoading
+                                              boxShadow:
+                                                  _authController.isLoading
                                                   ? []
                                                   : [
                                                       BoxShadow(
                                                         color: Colors.black
                                                             .withValues(
-                                                                alpha: 0.16),
+                                                              alpha: 0.16,
+                                                            ),
                                                         blurRadius: 12,
-                                                        offset:
-                                                            const Offset(0, 5),
+                                                        offset: const Offset(
+                                                          0,
+                                                          5,
+                                                        ),
                                                       ),
                                                     ],
                                             ),
                                             child: ElevatedButton(
                                               onPressed:
                                                   _authController.isLoading
-                                                      ? null
-                                                      : _login,
+                                                  ? null
+                                                  : _login,
                                               style: ElevatedButton.styleFrom(
                                                 backgroundColor: accentOrange,
                                                 foregroundColor: Colors.white,
                                                 disabledBackgroundColor:
                                                     accentOrange.withValues(
-                                                        alpha: 0.6),
+                                                      alpha: 0.6,
+                                                    ),
                                                 elevation: 0,
                                                 shape: RoundedRectangleBorder(
                                                   borderRadius:
@@ -378,9 +389,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       height: 22,
                                                       child:
                                                           CircularProgressIndicator(
-                                                        color: Colors.white,
-                                                        strokeWidth: 2.5,
-                                                      ),
+                                                            color: Colors.white,
+                                                            strokeWidth: 2.5,
+                                                          ),
                                                     )
                                                   : const Text(
                                                       'Đăng nhập',
@@ -403,19 +414,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                         children: [
                                           Expanded(
                                             child: Divider(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.25),
+                                              color: Colors.white.withValues(
+                                                alpha: 0.25,
+                                              ),
                                               thickness: 1,
                                             ),
                                           ),
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
-                                                horizontal: 12),
+                                              horizontal: 12,
+                                            ),
                                             child: Text(
                                               'Hoặc',
                                               style: TextStyle(
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.8),
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.8,
+                                                ),
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w500,
                                               ),
@@ -423,8 +437,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ),
                                           Expanded(
                                             child: Divider(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.25),
+                                              color: Colors.white.withValues(
+                                                alpha: 0.25,
+                                              ),
                                               thickness: 1,
                                             ),
                                           ),
@@ -442,8 +457,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             child: ElevatedButton(
                                               onPressed:
                                                   _authController.isLoading
-                                                      ? null
-                                                      : _loginWithGoogle,
+                                                  ? null
+                                                  : _loginWithGoogle,
                                               style: ElevatedButton.styleFrom(
                                                 backgroundColor: Colors.white,
                                                 foregroundColor: darkText,
@@ -490,12 +505,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                               MaterialPageRoute(
                                                 builder: (_) =>
                                                     ChangePasswordScreen(
-                                                  initialStep: 1,
-                                                  initialEmail:
-                                                      _emailController.text
-                                                          .trim(),
-                                                  isForgotPasswordMode: true,
-                                                ),
+                                                      initialStep: 1,
+                                                      initialEmail:
+                                                          _emailController.text
+                                                              .trim(),
+                                                      isForgotPasswordMode:
+                                                          true,
+                                                    ),
                                               ),
                                             );
                                           },
@@ -521,8 +537,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           Text(
                                             'Chưa có tài khoản? ',
                                             style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.85),
+                                              color: Colors.white.withValues(
+                                                alpha: 0.85,
+                                              ),
                                               fontSize: 13.5,
                                             ),
                                           ),
