@@ -188,18 +188,22 @@ class QuizService {
     if (uid == null) return [];
 
     try {
+      // Lấy cả lượt nộp quá giờ. Lọc theo môn cần !inner để loại lượt thi môn khác.
+      final filterBySubject = subjectId != null && subjectId.isNotEmpty;
+      final examJoin = filterBySubject ? 'de_thi:de_thi_id!inner(' : 'de_thi:de_thi_id(';
+
       var query = _supabase
           .from('lan_lam_bai')
           .select(
-            '*, de_thi:de_thi_id('
+            '*, $examJoin'
             'tieu_de, anh_bia_url, mon_hoc_id, '
             'mon_hoc:mon_hoc_id(ten_mon)'
             '), che_do_choi:che_do_choi_id(ten_che_do)',
           )
           .eq('nguoi_dung_id', uid)
-          .eq('trang_thai', 'hoan_thanh');
+          .inFilter('trang_thai', ['hoan_thanh', 'qua_gio']);
 
-      if (subjectId != null && subjectId.isNotEmpty) {
+      if (filterBySubject) {
         query = query.eq('de_thi.mon_hoc_id', subjectId);
       }
 
@@ -293,11 +297,20 @@ class QuizService {
     try {
       final response = await _supabase
           .from('cau_hoi')
-          .select('*, dap_an(*)')
+          .select('*, dap_an(*), de_thi:de_thi_id(cong_khai, trang_thai, nguoi_tao_id)')
           .eq('mon_hoc_id', monHocId)
           .order('id', ascending: true);
 
-      return core.List<core.Map<String, dynamic>>.from(response as core.List);
+      // Ẩn câu hỏi thuộc đề nháp hoặc đề riêng tư của người khác
+      final uid = _currentUserId;
+      return core.List<core.Map<String, dynamic>>.from(response as core.List)
+          .where((q) {
+            final exam = q['de_thi'];
+            if (exam is! core.Map) return true;
+            return exam['nguoi_tao_id'] == uid ||
+                (exam['cong_khai'] == true && exam['trang_thai'] == 'da_xuat_ban');
+          })
+          .toList();
     } on PostgrestException catch (e) {
       throw Exception('Lỗi tải kho câu hỏi: ${e.message}');
     } catch (e) {
@@ -344,13 +357,16 @@ class QuizService {
         }
       }
 
-      // 1. Lấy mã loại câu hỏi mặc định từ bảng loai_cau_hoi (tránh lỗi nếu bảng trống)
+      // 1. Lấy loại "một đáp án" (loại duy nhất server chấm được)
       final questionType = await _supabase
           .from('loai_cau_hoi')
           .select('id')
-          .limit(1)
+          .eq('ma_loai', 'mot_dap_an')
           .maybeSingle();
       final String? loaiCauHoiId = questionType?['id']?.toString();
+      if (loaiCauHoiId == null) {
+        throw Exception('Chưa có loại câu hỏi "mot_dap_an" trong cơ sở dữ liệu.');
+      }
 
       // 2. Tạo bản ghi trong bảng de_thi
       final examPayload = <String, dynamic>{
@@ -360,6 +376,7 @@ class QuizService {
         'nguoi_tao_id': uid,
         'cong_khai': congKhai,
         'trang_thai': 'da_xuat_ban',
+        if (thoiGianGiay != null) 'thoi_gian_lam_bai_giay': thoiGianGiay,
         if (anhBiaUrl != null && anhBiaUrl.trim().isNotEmpty)
           'anh_bia_url': anhBiaUrl.trim(),
       };
@@ -372,23 +389,6 @@ class QuizService {
 
       final String deThiId = examRes['id'].toString();
 
-      // Cập nhật thời gian làm bài nếu bảng de_thi có cột thoi_gian_lam_bai hoặc thoi_gian
-      if (thoiGianGiay != null) {
-        try {
-          await _supabase
-              .from('de_thi')
-              .update({'thoi_gian_lam_bai': thoiGianGiay})
-              .eq('id', deThiId);
-        } catch (_) {
-          try {
-            await _supabase
-                .from('de_thi')
-                .update({'thoi_gian': thoiGianGiay})
-                .eq('id', deThiId);
-          } catch (_) {}
-        }
-      }
-
       // 3. Tạo từng câu hỏi (kèm mon_hoc_id) và các đáp án tương ứng
       for (int i = 0; i < questions.length; i++) {
         final q = questions[i];
@@ -396,7 +396,7 @@ class QuizService {
         final questionPayload = <String, dynamic>{
           'de_thi_id': deThiId,
           'mon_hoc_id': resolvedMonHocId,
-          'loai_cau_hoi_id': ?loaiCauHoiId,
+          'loai_cau_hoi_id': loaiCauHoiId,
           'noi_dung': q['noi_dung'],
           if (q['hinh_anh_url'] != null &&
               q['hinh_anh_url'].toString().trim().isNotEmpty)

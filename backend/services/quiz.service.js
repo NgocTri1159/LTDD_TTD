@@ -178,7 +178,7 @@ async function startAttempt({ userId, examId, gameModeId }) {
   const { data: exam, error: examError } = await supabase
     .from('de_thi')
     .select(
-      'id, tieu_de, mo_ta, thoi_gian_lam_bai_giay, trang_thai, cong_khai'
+      'id, tieu_de, mo_ta, thoi_gian_lam_bai_giay, trang_thai, cong_khai, nguoi_tao_id'
     )
     .eq('id', examId)
     .maybeSingle();
@@ -215,7 +215,8 @@ async function startAttempt({ userId, examId, gameModeId }) {
     };
   }
 
-  if (!exam.cong_khai) {
+  // Đề riêng tư: chỉ người tạo được làm
+  if (!exam.cong_khai && exam.nguoi_tao_id !== userId) {
     return {
       data: null,
       error: {

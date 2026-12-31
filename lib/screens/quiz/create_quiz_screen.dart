@@ -503,7 +503,8 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
         for (final ans in rawAnswers) {
           if (ans is core.Map) {
             final text = ans['noi_dung']?.toString() ?? '';
-            final isRight = ans['la_dap_an_dung'] == true ||
+            final isRight = ans['la_dung'] == true ||
+                ans['la_dap_an_dung'] == true ||
                 ans['is_correct'] == true ||
                 ans['dung_sai'] == true ||
                 ans['is_dung'] == true ||
@@ -585,26 +586,10 @@ class _CreateQuizScreenState extends State<CreateQuizScreen> {
         moTa: _descController.text.trim(),
         monHocId: _selectedSubjectId!,
         questions: payload,
+        thoiGianGiay: _durationToSeconds(_selectedDuration),
+        congKhai: _selectedVisibility == 'public',
+        anhBiaUrl: _coverImageSource,
       );
-
-      // Cập nhật thêm các trường mở rộng (thời gian, công khai/riêng tư, ảnh bìa) nếu bảng hỗ trợ
-      try {
-        final supabase = Supabase.instance.client;
-        final seconds = _durationToSeconds(_selectedDuration);
-        final latest = await supabase
-            .from('bo_de')
-            .select('id')
-            .order('ngay_tao', ascending: false)
-            .limit(1)
-            .maybeSingle();
-        if (latest != null && latest['id'] != null) {
-          await supabase.from('bo_de').update({
-            'thoi_gian': seconds,
-            'trang_thai': _selectedVisibility,
-            if (_coverImageSource.isNotEmpty) 'anh_bia_url': _coverImageSource,
-          }).eq('id', latest['id']);
-        }
-      } catch (_) {}
 
       if (!mounted) return;
       _showSnack('Tạo bộ đề thành công!');
