@@ -46,9 +46,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   // Controllers Cách 2
   late final TextEditingController _otpEmailController;
   final core.List<TextEditingController> _otpControllers =
-      core.List.generate(4, (_) => TextEditingController());
+      core.List.generate(6, (_) => TextEditingController());
   final core.List<FocusNode> _otpFocusNodes =
-      core.List.generate(4, (_) => FocusNode());
+      core.List.generate(6, (_) => FocusNode());
   final TextEditingController _resetNewPassController = TextEditingController();
   final TextEditingController _resetConfirmPassController =
       TextEditingController();
@@ -230,7 +230,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       await BackendService.sendResetOtp(email);
 
       _startResendCountdown();
-      _showMessage('Đã gửi mã xác nhận gồm 4 chữ số tới $email', isError: false);
+      _showMessage('Đã gửi mã xác nhận gồm 6 chữ số tới $email', isError: false);
       if (_otpFocusNodes.isNotEmpty) {
         _otpFocusNodes[0].requestFocus();
       }
@@ -249,8 +249,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _showMessage('Vui lòng nhập địa chỉ Email.');
       return;
     }
-    if (otp.length < 4) {
-      _showMessage('Vui lòng nhập đủ 4 chữ số xác nhận.');
+    if (otp.length < 6) {
+      _showMessage('Vui lòng nhập đủ 6 chữ số xác nhận.');
       return;
     }
 
@@ -324,7 +324,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return 'Nhập mật khẩu hiện tại để thiết lập mật khẩu mới an toàn hơn';
     }
     if (_stepIndex == 1) {
-      return 'Nhập Email đã đăng ký để nhận mã xác nhận 4 chữ số';
+      return 'Nhập Email đã đăng ký để nhận mã xác nhận 6 chữ số';
     }
     return 'Tạo mật khẩu mới có ít nhất 6 ký tự cho tài khoản của bạn';
   }
@@ -669,11 +669,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: core.List.generate(4, (index) {
+          children: core.List.generate(6, (index) {
             return Container(
-              width: 56,
-              height: 60,
-              margin: EdgeInsets.only(right: index < 3 ? 12 : 0),
+              width: 44,
+              height: 56,
+              margin: EdgeInsets.only(right: index < 5 ? 6 : 0),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
@@ -704,7 +704,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   border: InputBorder.none,
                 ),
                 onChanged: (value) {
-                  if (value.isNotEmpty && index < 3) {
+                  if (value.isNotEmpty && index < 5) {
                     _otpFocusNodes[index + 1].requestFocus();
                   } else if (value.isEmpty && index > 0) {
                     _otpFocusNodes[index - 1].requestFocus();

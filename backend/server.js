@@ -45,6 +45,8 @@ const auth = getAuth();
 const app = express();
 
 app.disable('x-powered-by');
+// Render đứng sau 1 lớp proxy: cần dòng này để req.ip là IP thật của người dùng
+app.set('trust proxy', 1);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -61,7 +63,42 @@ const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 
 function generateSecureOtp() {
-  return crypto.randomInt(1000, 10000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+// Giới hạn số lần gửi OTP theo IP (theo giờ) và theo email (theo ngày)
+const otpSendLog = new Map(); // key -> { count, resetAt }
+const HOUR_MS = 60 * 60 * 1000;
+
+function limitOtpSends(req, res, next) {
+  const now = Date.now();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const rules = [
+    [`ip:${req.ip}`, 30, HOUR_MS],
+    [`mail:${req.path}:${email}`, 5, 24 * HOUR_MS],
+  ];
+
+  const records = rules.map(([key, max, windowMs]) => {
+    let record = otpSendLog.get(key);
+    if (!record || now > record.resetAt) {
+      record = { count: 0, resetAt: now + windowMs };
+      otpSendLog.set(key, record);
+    }
+    return { record, max };
+  });
+
+  if (records.some(({ record, max }) => record.count >= max)) {
+    return res.status(429).json({
+      success: false,
+      message: 'Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.',
+    });
+  }
+
+  // Chỉ tính lượt khi email được gửi thành công
+  res.on('finish', () => {
+    if (res.statusCode === 200) records.forEach(({ record }) => (record.count += 1));
+  });
+  return next();
 }
 
 function isOtpMatch(expected, actual) {
@@ -77,6 +114,11 @@ setInterval(() => {
   for (const [key, record] of otpStore.entries()) {
     if (now > record.expiresAt) {
       otpStore.delete(key);
+    }
+  }
+  for (const [key, record] of otpSendLog.entries()) {
+    if (now > record.resetAt) {
+      otpSendLog.delete(key);
     }
   }
   for (const [key, record] of registerOtpStore.entries()) {
@@ -118,7 +160,9 @@ async function isAdminAccount(email) {
     .ilike('email', email)
     .maybeSingle();
 
-  if (error || !data) return false;
+  // Lỗi truy vấn thì dừng lại, không được coi như "không phải admin"
+  if (error) throw error;
+  if (!data) return false;
   return data.vai_tro === 'admin' || data.vai_tro === 'super_admin';
 }
 
@@ -246,7 +290,7 @@ app.post('/auth/provision-role', async (req, res) => {
 // 7.5. API GỬI OTP & ĐẶT LẠI MẬT KHẨU QUA EMAIL
 // ==========================================
 
-app.post('/api/auth/send-reset-otp', async (req, res) => {
+app.post('/api/auth/send-reset-otp', limitOtpSends, async (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
 
   try {
@@ -288,7 +332,7 @@ app.post('/api/auth/send-reset-otp', async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Đã gửi mã xác nhận gồm 4 chữ số tới email.',
+      message: 'Đã gửi mã xác nhận gồm 6 chữ số tới email.',
     });
   } catch (error) {
     if (email) otpStore.delete(email);
@@ -410,7 +454,7 @@ app.post('/api/auth/reset-password-with-otp', async (req, res) => {
 // 7.6. API ĐĂNG KÝ BẰNG OTP EMAIL (XÁC THỰC TRƯỚC KHI TẠO USER)
 // ==========================================
 
-app.post('/api/auth/send-register-otp', async (req, res) => {
+app.post('/api/auth/send-register-otp', limitOtpSends, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const fullName = String(req.body.fullName || '').trim();
   const password = String(req.body.password || '');
@@ -477,7 +521,7 @@ app.post('/api/auth/send-register-otp', async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Đã gửi mã xác nhận gồm 4 chữ số tới email.',
+      message: 'Đã gửi mã xác nhận gồm 6 chữ số tới email.',
     });
   } catch (error) {
     if (email) registerOtpStore.delete(email);

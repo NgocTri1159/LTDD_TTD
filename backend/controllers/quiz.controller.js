@@ -22,7 +22,7 @@ async function getExamQuestions(req, res) {
   }
 
   try {
-    const { data, error } = await quizService.getSafeExamQuestions(examId);
+    const { data, error } = await quizService.getSafeExamQuestions(examId, req.user);
 
     if (error) {
       if (error.code === 'EXAM_NOT_FOUND') {

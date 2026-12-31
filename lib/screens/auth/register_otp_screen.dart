@@ -124,8 +124,8 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
 
   Future<void> _verifyAndCreateAccount() async {
     final otp = _otpController.text.trim();
-    if (otp.length != 4) {
-      _showMessage('Vui lòng nhập đủ 4 chữ số mã OTP.', isError: true);
+    if (otp.length != 6) {
+      _showMessage('Vui lòng nhập đủ 6 chữ số mã OTP.', isError: true);
       return;
     }
 
@@ -270,7 +270,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                           child: Column(
                             children: [
                               const Text(
-                                'Chúng tôi đã gửi mã OTP gồm 4 chữ số tới:',
+                                'Chúng tôi đã gửi mã OTP gồm 6 chữ số tới:',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13,
@@ -297,7 +297,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                           controller: _otpController,
                           autofocus: true,
                           keyboardType: TextInputType.number,
-                          maxLength: 4,
+                          maxLength: 6,
                           textAlign: TextAlign.center,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _verifyAndCreateAccount(),
@@ -309,7 +309,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
                           ),
                           decoration: InputDecoration(
                             counterText: '',
-                            hintText: '• • • •',
+                            hintText: '• • • • • •',
                             hintStyle: const TextStyle(
                               fontSize: 26,
                               letterSpacing: 10,

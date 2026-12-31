@@ -17,11 +17,11 @@ function isValidUuid(id) {
 /**
  * Lấy danh sách câu hỏi an toàn cho bài thi (Giai đoạn 1).
  */
-async function getSafeExamQuestions(examId) {
+async function getSafeExamQuestions(examId, user) {
   const { data: exam, error: examError } = await supabase
     .from('de_thi')
     .select(
-      'id, tieu_de, mo_ta, thoi_gian_lam_bai_giay, trang_thai, cong_khai'
+      'id, tieu_de, mo_ta, thoi_gian_lam_bai_giay, trang_thai, cong_khai, nguoi_tao_id'
     )
     .eq('id', examId)
     .maybeSingle();
@@ -30,7 +30,13 @@ async function getSafeExamQuestions(examId) {
     return { data: null, error: examError };
   }
 
-  if (!exam) {
+  // Đề nháp hoặc riêng tư: chỉ người tạo và admin được xem
+  const isPublic = exam && exam.trang_thai === 'da_xuat_ban' && exam.cong_khai === true;
+  const isOwner = exam && user && exam.nguoi_tao_id === user.id;
+  const isAdmin = user && ['admin', 'super_admin'].includes(user.vaiTro);
+
+  // Trả về "không tồn tại" để không lộ rằng đề có tồn tại
+  if (!exam || (!isPublic && !isOwner && !isAdmin)) {
     return {
       data: null,
       error: {
