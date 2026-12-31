@@ -203,7 +203,21 @@ class _AuthenticatedUserGateState extends State<AuthenticatedUserGate>
   // ===================================================
 
   void _loadRole() {
-    _roleFuture = RoleService.getCurrentRole();
+    _roleFuture = _waitForRole();
+  }
+
+  // Ngay sau khi đăng nhập Google, hồ sơ có thể chưa kịp tạo (còn chờ backend
+  // cấp quyền). Chờ và kiểm tra lại mỗi giây trước khi báo lỗi.
+  Future<String> _waitForRole() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 60));
+    while (true) {
+      try {
+        return await RoleService.getCurrentRole();
+      } on AccountProfileNotFoundException {
+        if (!mounted || DateTime.now().isAfter(deadline)) rethrow;
+        await Future.delayed(const Duration(seconds: 1));
+      }
+    }
   }
 
   // ===================================================

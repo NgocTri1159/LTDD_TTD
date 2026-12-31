@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -114,7 +113,13 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   bool _camOn = true;
   bool _isHost = false;
   bool _hasSeenOtherHost = false;
-  bool _hasTransferredHost = false;
+  // Số "nhiệm kỳ" chủ phòng: nếu hai máy cùng nhận là chủ, số lớn hơn thắng
+  int _hostTerm = 0;
+  Timer? _electionTimer;
+  Timer? _reconnectTimer;
+  bool _reconnecting = false;
+  DateTime? _lastHostTransfer;
+  final Set<String> _unstablePeers = {};
   bool _isSharingScreen = false;
   String? _mediaWarning;
 
@@ -140,6 +145,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   Timer? _quizTimer;
   int _quizRound = 0;
   bool _quizFinished = false;
+  bool? _quizJoined; // null: chưa trả lời lời mời chơi
+  bool _quizPromptOpen = false;
   final Map<String, LiveQuizScoreEntry> _quizScores = {};
 
   @override
@@ -148,6 +155,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     _micOn = widget.initialMicOn;
     _camOn = widget.initialCamOn;
     _isHost = widget.isHost;
+    _hostTerm = widget.isHost ? 1 : 0;
 
     final user = FirebaseAuth.instance.currentUser;
     _myPeerId =
@@ -159,25 +167,72 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     _initRoom();
   }
 
+  /// Rời phòng mà chưa chọn ai: giao cho người có ID nhỏ nhất (cùng quy tắc
+  /// với lúc tự bầu, nên không sinh ra hai chủ phòng).
   void _transferHostIfNeeded() {
-    if (!_isHost || _hasTransferredHost) return;
-    _hasTransferredHost = true;
+    if (!_isHost || _peers.isEmpty) return;
+    _sendHostTransfer((_peers.keys.toList()..sort()).first);
+  }
 
-    if (_peers.isEmpty) {
-      // Không còn ai trong phòng: untrack sẽ tự xóa phòng khỏi danh sách Live
-      return;
-    }
-
-    final peerIds = _peers.keys.toList();
-    final newHostId = peerIds[Random().nextInt(peerIds.length)];
-    final newHostName = _peers[newHostId]?.name ?? 'Thành viên';
-
+  void _sendHostTransfer(String newHostId) {
+    _hostTerm += 1;
     _sendSignal('host_transfer', {
       'peerId': _myPeerId,
       'fromHost': true,
       'newHostId': newHostId,
-      'newHostName': newHostName,
+      'newHostName': _peers[newHostId]?.name ?? 'Thành viên',
+      'term': _hostTerm,
     });
+  }
+
+  void _setHost(bool value) {
+    if (_isHost == value || !mounted) return;
+    setState(() => _isHost = value);
+    _trackPresence();
+    if (value) _showSnack('Bạn hiện là chủ phòng Live!');
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _confirmHostTransfer(String peerId, String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Chuyển quyền chủ phòng'),
+        content: Text('Chuyển quyền chủ phòng cho $name?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Chuyển quyền'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || !_isHost) return;
+    if (!_peers.containsKey(peerId)) {
+      _showSnack('$name đã rời phòng.');
+      return;
+    }
+    // Giãn cách để không vượt giới hạn cập nhật Presence
+    final last = _lastHostTransfer;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(seconds: 10)) {
+      _showSnack('Vui lòng đợi vài giây rồi chuyển quyền tiếp.');
+      return;
+    }
+    _lastHostTransfer = DateTime.now();
+    _sendHostTransfer(peerId);
+    _setHost(false);
+    _showSnack('$name hiện là chủ phòng Live.');
   }
 
   /// Báo cho cả phòng biết mình rời đi. Tin nhắn được gửi ngay, trước khi
@@ -188,6 +243,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     _hasLeft = true;
     _isDisposed = true;
     _quizTimer?.cancel();
+    _electionTimer?.cancel();
+    _reconnectTimer?.cancel();
     _transferHostIfNeeded();
     final channel = _signalChannel;
     final leaveSent = channel?.sendBroadcastMessage(
@@ -310,6 +367,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       },
       ..._peers.values.map(
         (p) => {
+          'peerId': p.peerId,
           'name': p.name,
           'micOn': p.micOn,
           'camOn': p.camOn,
@@ -324,7 +382,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
           child: Column(
@@ -380,6 +438,23 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                           ),
                         ),
                       ),
+                      if (_isHost && p['isMe'] != true)
+                        IconButton(
+                          tooltip: 'Chuyển quyền chủ phòng',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.star_outline_rounded,
+                            color: Color(0xFFFBBF24),
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _confirmHostTransfer(
+                              p['peerId'].toString(),
+                              p['name'].toString(),
+                            );
+                          },
+                        ),
                       Icon(
                         p['micOn'] == true
                             ? Icons.mic_rounded
@@ -456,6 +531,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       'micOn': _micOn,
       'camOn': _camOn,
       'isHost': _isHost,
+      'hostTerm': _hostTerm,
     };
 
     if (_isHost && _quizExamId != null && _quizExamId!.isNotEmpty) {
@@ -480,9 +556,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     unawaited(channel.track(_buildPresencePayload()));
   }
 
-  void _subscribeSignaling() {
+  void _subscribeSignaling({bool rejoin = false}) {
     final cleanCode = widget.roomCode.trim();
-    _signalChannel = _supabase
+    final channel = _supabase
         .channel(
           'live_meet:$cleanCode',
           opts: const RealtimeChannelConfig(self: false),
@@ -500,17 +576,50 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                     : map;
             unawaited(_handleSignal(unwrapped));
           },
-        )
-        .subscribe((status, _) async {
+        );
+    _signalChannel = channel;
+
+    channel.subscribe((status, _) async {
+      // Bỏ qua thông báo của kênh cũ đã bị thay thế
+      if (_isDisposed || _signalChannel != channel) return;
       if (status == RealtimeSubscribeStatus.subscribed) {
-        await _signalChannel?.track(_buildPresencePayload());
+        _reconnectTimer?.cancel();
+        if (_reconnecting && mounted) setState(() => _reconnecting = false);
+        // Gửi 'join' trước khi track() để máy khác bỏ kết nối cũ kịp thời
         _sendSignal('join', {
           'peerId': _myPeerId,
           'name': _myName,
           'micOn': _micOn,
           'camOn': _camOn,
+          'rejoin': rejoin,
         });
+        if (rejoin && _quizExamId != null) {
+          _sendSignal('quiz_sync', {
+            'peerId': _myPeerId,
+            'examId': _quizExamId,
+          });
+          _broadcastQuizProgress();
+        }
+        await channel.track(_buildPresencePayload());
+      } else {
+        _scheduleReconnect();
       }
+    });
+  }
+
+  void _scheduleReconnect() {
+    if (_isDisposed || (_reconnectTimer?.isActive ?? false)) return;
+    if (mounted) setState(() => _reconnecting = true);
+    _reconnectTimer = Timer(const Duration(seconds: 5), () async {
+      final old = _signalChannel;
+      _signalChannel = null;
+      if (old != null) await _supabase.removeChannel(old);
+      if (_isDisposed) return;
+      // Dựng lại kết nối video từ đầu ở cả hai phía
+      for (final id in _peers.keys.toList()) {
+        unawaited(_removePeer(id));
+      }
+      _subscribeSignaling(rejoin: true);
     });
   }
 
@@ -594,31 +703,38 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       }
     }
 
-    // Kiểm tra phòng còn chủ phòng nào đang online không (dự phòng khi chủ phòng rời/đóng tab)
-    final anyRemoteHost = states.any(
-      (s) => s.presences.any((p) {
+    // Một chủ phòng duy nhất: xét nhiệm kỳ của những người đang nhận là chủ
+    var anyRemoteHost = false;
+    var outranked = false;
+    for (final state in states) {
+      for (final p in state.presences) {
         final pid = (p.payload['peerId'] ?? '').toString().trim();
-        return pid.isNotEmpty && pid != _myPeerId && p.payload['isHost'] == true;
-      }),
-    );
+        if (pid.isEmpty ||
+            pid == _myPeerId ||
+            _departedPeers.contains(pid) ||
+            p.payload['isHost'] != true) {
+          continue;
+        }
+        final term = (p.payload['hostTerm'] as num?)?.toInt() ?? 0;
+        // Bản Presence cũ của chủ phòng trước có nhiệm kỳ thấp hơn
+        if (term < _hostTerm) continue;
+        anyRemoteHost = true;
+        if (_isHost && (term > _hostTerm || pid.compareTo(_myPeerId) < 0)) {
+          outranked = true;
+        }
+        if (!_isHost || outranked) _hostTerm = term;
+      }
+    }
+    if (outranked) _setHost(false);
+
     if (anyRemoteHost) {
       _hasSeenOtherHost = true;
-    }
-    if (!_isHost && !anyRemoteHost && (_hasSeenOtherHost || activeIds.isNotEmpty)) {
-      final sortedAll = <String>{_myPeerId, ...activeIds}.toList()..sort();
-      if (sortedAll.first == _myPeerId) {
-        _isHost = true;
-        _trackPresence();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Chủ phòng đã rời đi — bạn hiện là chủ phòng Live!'),
-              backgroundColor: Color(0xFF565CEB),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
+      _electionTimer?.cancel();
+    } else if (!_isHost &&
+        (_hasSeenOtherHost || activeIds.isNotEmpty) &&
+        !(_electionTimer?.isActive ?? false)) {
+      // Chờ một chút rồi mới bầu, để kịp nhận chủ phòng mới
+      _electionTimer = Timer(const Duration(seconds: 3), _electHost);
     }
 
     // Không xóa peer ngay lập tức khi Presence chập chờn lúc peer gọi track()
@@ -643,11 +759,34 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     if (mounted) setState(() {});
   }
 
+  void _electHost() {
+    final channel = _signalChannel;
+    if (_isDisposed || _isHost || channel == null) return;
+    final ids = <String>{_myPeerId};
+    for (final state in channel.presenceState()) {
+      for (final p in state.presences) {
+        final pid = (p.payload['peerId'] ?? '').toString().trim();
+        if (pid.isEmpty || _departedPeers.contains(pid)) continue;
+        final term = (p.payload['hostTerm'] as num?)?.toInt() ?? 0;
+        if (pid != _myPeerId &&
+            p.payload['isHost'] == true &&
+            term >= _hostTerm) {
+          return; // đã có chủ phòng
+        }
+        ids.add(pid);
+      }
+    }
+    if ((ids.toList()..sort()).first != _myPeerId) return;
+    _hostTerm += 1;
+    _setHost(true);
+  }
+
   /// Cập nhật giao diện trước, giải phóng kết nối sau để khung video mất ngay.
   Future<void> _removePeer(String peerId) async {
     _peerLeaveTimers.remove(peerId)?.cancel();
     final removed = _peers.remove(peerId);
     _quizScores.remove(peerId);
+    _unstablePeers.remove(peerId);
     if (mounted) setState(() {});
     await removed?.dispose();
   }
@@ -680,6 +819,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
 
     switch (type) {
       case 'join':
+        if (msg['rejoin'] == true) await _removePeer(fromId);
         final isNewJoin = !_peers.containsKey(fromId);
         final peer = await _getOrCreatePeer(
           fromId,
@@ -798,32 +938,16 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       case 'host_transfer':
         final newHostId = (msg['newHostId'] ?? '').toString().trim();
         final newHostName = (msg['newHostName'] ?? 'Thành viên').toString();
-        if (newHostId.isEmpty) return;
-        if (newHostId == _myPeerId && !_isHost) {
-          if (mounted) {
-            setState(() => _isHost = true);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Chủ phòng đã rời đi — bạn hiện là chủ phòng Live!',
-                ),
-                backgroundColor: Color(0xFF565CEB),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          } else {
-            _isHost = true;
-          }
-          _trackPresence();
-        } else if (newHostId != _myPeerId && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Chủ phòng đã rời đi — $newHostName hiện là chủ phòng Live.',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+        final term = (msg['term'] as num?)?.toInt() ?? _hostTerm + 1;
+        if (newHostId.isEmpty || term < _hostTerm) return;
+        _hostTerm = term;
+        _hasSeenOtherHost = true;
+        _electionTimer?.cancel();
+        if (newHostId == _myPeerId) {
+          _setHost(true);
+        } else {
+          _setHost(false);
+          _showSnack('$newHostName hiện là chủ phòng Live.');
         }
         break;
 
@@ -860,6 +984,10 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         final round = (msg['round'] as num?)?.toInt();
         if (round != null) _quizRound = round;
         _resetQuizLocal();
+        break;
+
+      case 'quiz_quit':
+        if (mounted) setState(() => _quizScores.remove(fromId));
         break;
 
       case 'quiz_progress':
@@ -1003,8 +1131,12 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
   }) async {
     if (!mounted) return;
     _quizTimer?.cancel();
+    // Đổi đề hoặc chế độ thì hỏi lại; cùng đề thì giữ lựa chọn cũ
+    if (examId != _quizExamId || modeType != _quizModeType) {
+      _quizJoined = _isHost ? true : null;
+    }
     setState(() {
-      _quizVisible = true;
+      _quizVisible = _quizJoined == true;
       _quizLoading = true;
       _quizExamId = examId;
       _quizExamTitle = examTitle;
@@ -1022,19 +1154,20 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       _quizFinished = false;
       _quizScores.clear();
     });
+    if (_quizJoined == null) unawaited(_askToJoinQuiz());
 
     try {
       final questions = await ExamService.getExamQuestions(examId);
-      if (!mounted) return;
+      if (!mounted || examId != _quizExamId) return;
       setState(() {
         _quizQuestions = questions;
         _quizLoading = false;
-        _updateMyScoreEntry(finished: false);
+        if (_quizJoined == true) _updateMyScoreEntry(finished: false);
       });
       _broadcastQuizProgress();
       // Xin điểm hiện tại của những người đang chơi cùng đề
       _sendSignal('quiz_sync', {'peerId': _myPeerId, 'examId': examId});
-      _startQuestionTimer();
+      if (_quizJoined == true) _startQuestionTimer();
     } catch (e) {
       if (!mounted) return;
       setState(() => _quizLoading = false);
@@ -1047,7 +1180,71 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     }
   }
 
+  Future<void> _askToJoinQuiz() async {
+    if (_quizPromptOpen || !mounted) return;
+    _quizPromptOpen = true;
+    final examId = _quizExamId;
+    final mode = _quizModeType;
+    final join = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Chủ phòng bắt đầu quiz'),
+        content: Text(
+          '"$_quizExamTitle" (${GameModeConfig.fromType(mode).title}).\n'
+          'Bạn có muốn tham gia không?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Không, cảm ơn'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tham gia'),
+          ),
+        ],
+      ),
+    );
+    _quizPromptOpen = false;
+    if (!mounted || _isDisposed) return;
+    // Chủ phòng đã đổi đề trong lúc hộp thoại đang mở thì hỏi lại
+    if (examId != _quizExamId || mode != _quizModeType) {
+      if (_quizJoined == null) unawaited(_askToJoinQuiz());
+      return;
+    }
+    if (join == true) {
+      _joinQuiz();
+    } else {
+      setState(() => _quizJoined = false);
+    }
+  }
+
+  void _joinQuiz() {
+    setState(() {
+      _quizJoined = true;
+      _quizVisible = true;
+    });
+    // Đề còn đang tải thì _startQuizLocal sẽ tự bắt đầu khi tải xong
+    if (_quizLoading || _quizQuestions.isEmpty) return;
+    setState(() => _updateMyScoreEntry(finished: _quizFinished));
+    _broadcastQuizProgress();
+    if (_quizSelectedAnswerId == null && !_quizTimedOut && !_quizFinished) {
+      _startQuestionTimer();
+    }
+  }
+
+  void _quitQuiz() {
+    _quizTimer?.cancel();
+    setState(() {
+      _quizJoined = false;
+      _quizVisible = false;
+      _quizScores.remove(_myPeerId);
+    });
+    _sendSignal('quiz_quit', {'peerId': _myPeerId});
+  }
+
   void _broadcastQuizProgress({String? targetId}) {
+    if (_quizJoined != true) return;
     _sendSignal('quiz_progress', {
       'peerId': _myPeerId,
       'targetId': ?targetId,
@@ -1108,8 +1305,9 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
 
   void _resetQuizLocal() {
     _quizTimer?.cancel();
+    final joined = _quizJoined == true;
     setState(() {
-      _quizVisible = true;
+      _quizVisible = joined;
       _quizCurrentIndex = 0;
       _quizSelectedAnswerId = null;
       _quizMyScore = 0;
@@ -1120,10 +1318,10 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       _quizTimedOut = false;
       _quizFinished = false;
       _quizScores.clear();
-      _updateMyScoreEntry(finished: false);
+      if (joined) _updateMyScoreEntry(finished: false);
     });
     _broadcastQuizProgress();
-    _startQuestionTimer();
+    if (joined) _startQuestionTimer();
   }
 
   void _replayQuiz() {
@@ -1269,6 +1467,22 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
 
     pc.onConnectionState = (state) {
       debugPrint('LIVE PEER $peerId CONNECTION STATE: $state');
+      if (_isDisposed || !mounted || _peers[peerId] != peer) return;
+      final failed =
+          state == RTCPeerConnectionState.RTCPeerConnectionStateFailed;
+      setState(() {
+        if (failed ||
+            state ==
+                RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+          _unstablePeers.add(peerId);
+        } else {
+          _unstablePeers.remove(peerId);
+        }
+      });
+      // Chỉ một phía đàm phán lại để tránh hai offer đụng nhau
+      if (failed && _myPeerId.compareTo(peerId) > 0) {
+        unawaited(_restartIce(peer));
+      }
     };
 
     // Người này rời phòng trong lúc đang tạo kết nối
@@ -1281,6 +1495,15 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     _peers[peerId] = peer;
     if (mounted) setState(() {});
     return peer;
+  }
+
+  Future<void> _restartIce(_RemoteParticipant peer) async {
+    try {
+      await peer.pc?.restartIce();
+      await _createAndSendOffer(peer);
+    } catch (e) {
+      debugPrint('LIVE ICE RESTART ERROR: $e');
+    }
   }
 
   Future<void> _createAndSendOffer(_RemoteParticipant peer) async {
@@ -1782,6 +2005,15 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
               ),
             ),
 
+            if (_reconnecting || _unstablePeers.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'Đang kết nối lại...',
+                  style: TextStyle(color: Color(0xFFFDE68A), fontSize: 12),
+                ),
+              ),
+
             if (_mediaWarning != null)
               Container(
                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -1850,6 +2082,7 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                   isHost: _isHost,
                   onPickAnotherExam: _openQuizPicker,
                   onClose: () => setState(() => _quizVisible = false),
+                  onQuit: _quitQuiz,
                   onSelectAnswer: _handleQuizAnswer,
                   onNextQuestion: _handleQuizNext,
                   onReplay: _replayQuiz,
@@ -1933,12 +2166,16 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
                         ? (_isHost
                             ? 'Chơi Quiz cùng phòng'
                             : 'Chờ chủ phòng chọn Quiz')
-                        : (_quizVisible ? 'Ẩn Quiz' : 'Mở lại Quiz'),
+                        : (_quizVisible
+                            ? 'Ẩn Quiz'
+                            : (_quizJoined == true ? 'Mở lại Quiz' : 'Tham gia Quiz')),
                     bgColor: _quizVisible
                         ? const Color(0xFF565CEB)
                         : const Color(0xFF3C4043),
                     onTap: () {
-                      if (_quizExamId != null && !_quizVisible) {
+                      if (_quizExamId != null && _quizJoined != true) {
+                        _joinQuiz();
+                      } else if (_quizExamId != null && !_quizVisible) {
                         setState(() => _quizVisible = true);
                       } else if (_quizVisible) {
                         setState(() => _quizVisible = false);

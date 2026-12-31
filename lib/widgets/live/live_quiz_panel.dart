@@ -555,6 +555,7 @@ class LiveQuizPanel extends StatelessWidget {
   final bool isHost;
   final VoidCallback onPickAnotherExam;
   final VoidCallback onClose;
+  final VoidCallback onQuit;
   final void Function(String answerId, bool isCorrect) onSelectAnswer;
   final VoidCallback onNextQuestion;
   final VoidCallback onReplay;
@@ -580,6 +581,7 @@ class LiveQuizPanel extends StatelessWidget {
     this.isHost = false,
     required this.onPickAnotherExam,
     required this.onClose,
+    required this.onQuit,
     required this.onSelectAnswer,
     required this.onNextQuestion,
     required this.onReplay,
@@ -718,6 +720,16 @@ class LiveQuizPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 2),
+                IconButton(
+                  tooltip: 'Ngừng chơi',
+                  onPressed: onQuit,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.white70,
+                    size: 18,
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Ẩn khung Quiz',
                   onPressed: onClose,
