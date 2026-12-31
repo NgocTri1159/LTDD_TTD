@@ -94,4 +94,28 @@ router.post('/rooms/:code/verify', (req, res) => {
   return res.json({ success: true });
 });
 
+// TURN (Metered): tài khoản lấy từ biến môi trường, không ghi vào mã nguồn
+router.get('/ice-servers', (req, res) => {
+  const username = process.env.TURN_USERNAME;
+  const credential = process.env.TURN_CREDENTIAL;
+  if (!username || !credential) {
+    return res.status(503).json({ success: false, message: 'Chưa cấu hình TURN.' });
+  }
+
+  const turnUrls = [
+    'turn:global.relay.metered.ca:80',
+    'turn:global.relay.metered.ca:80?transport=tcp',
+    'turn:global.relay.metered.ca:443',
+    'turns:global.relay.metered.ca:443?transport=tcp',
+  ];
+
+  return res.json({
+    success: true,
+    iceServers: [
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      ...turnUrls.map((urls) => ({ urls, username, credential })),
+    ],
+  });
+});
+
 module.exports = router;

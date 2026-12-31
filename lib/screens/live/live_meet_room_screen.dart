@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/game_mode_model.dart';
 import '../../models/question_model.dart';
+import '../../services/backend_service.dart';
 import '../../services/exam_service.dart';
 import '../../services/live_directory_service.dart';
 import '../../widgets/chat/room_chat_sheet.dart';
@@ -80,7 +82,8 @@ class LiveMeetRoomScreen extends StatefulWidget {
 }
 
 class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
-  static const Map<String, dynamic> _rtcConfig = {
+  // Mặc định chỉ dùng STUN; được thay bằng danh sách có TURN nếu lấy được
+  Map<String, dynamic> _rtcConfig = {
     'iceServers': [
       {'urls': 'stun:stun.l.google.com:19302'},
       {'urls': 'stun:stun1.l.google.com:19302'},
@@ -235,11 +238,31 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       _mediaWarning = 'Không thể mở camera/micro: $e';
     }
 
+    await _loadIceServers();
+    if (_isDisposed) return; // đã rời phòng trong lúc chờ
+
     _subscribeSignaling();
     _announcePresenceInDirectory();
 
     if (mounted) {
       setState(() => _isInitializing = false);
+    }
+  }
+
+  Future<void> _loadIceServers() async {
+    try {
+      // Giới hạn thời gian chờ để server đang ngủ không chặn việc vào phòng
+      final response = await BackendService.get('/api/live/ice-servers')
+          .timeout(const Duration(seconds: 8));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final servers = data['iceServers'];
+      if (data['success'] == true && servers is List && servers.isNotEmpty) {
+        _rtcConfig = {'iceServers': servers};
+      } else {
+        debugPrint('LIVE TURN UNAVAILABLE: ${data['message']}');
+      }
+    } catch (e) {
+      debugPrint('LIVE TURN ERROR: $e');
     }
   }
 
@@ -444,17 +467,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       };
     }
 
-    if (_quizExamId != null && _quizExamId!.isNotEmpty) {
-      payload['quizScore'] = {
-        'score': _quizMyScore,
-        'correct': _quizMyCorrect,
-        'answered': _quizMyAnswered,
-        'total': _quizQuestions.length,
-        'lives': _quizMyLives,
-        'eliminated': _quizEliminated,
-        'finished': _quizFinished,
-      };
-    }
+    // Điểm quiz không đưa vào Presence: Supabase giới hạn số lần track()
+    // và sẽ đóng kênh nếu vượt. Điểm chỉ gửi qua broadcast.
 
     return payload;
   }
@@ -526,12 +540,14 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         final micOn = data['micOn'] != false;
         final camOn = data['camOn'] != false;
 
-        final isNew = !_peers.containsKey(peerId);
+        final known = _peers[peerId];
+        final isNew = known == null;
+        // Presence chỉ giữ trạng thái mic/cam lúc vào phòng, không ghi đè giá trị mới
         final peer = await _getOrCreatePeer(
           peerId,
           name: name,
-          micOn: micOn,
-          camOn: camOn,
+          micOn: known?.micOn ?? micOn,
+          camOn: known?.camOn ?? camOn,
         );
         if (_departedPeers.contains(peerId)) continue;
 
@@ -574,22 +590,6 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
               _resetQuizLocal();
             }
           }
-        }
-
-        // Đồng bộ điểm Quiz của thành viên từ Presence
-        if (data['quizScore'] is Map) {
-          final qs = Map<String, dynamic>.from(data['quizScore'] as Map);
-          _quizScores[peerId] = LiveQuizScoreEntry(
-            peerId: peerId,
-            name: name,
-            score: (qs['score'] as num?)?.toInt() ?? 0,
-            correct: (qs['correct'] as num?)?.toInt() ?? 0,
-            answered: (qs['answered'] as num?)?.toInt() ?? 0,
-            total: (qs['total'] as num?)?.toInt() ?? _quizQuestions.length,
-            lives: (qs['lives'] as num?)?.toInt() ?? 3,
-            eliminated: qs['eliminated'] == true,
-            finished: qs['finished'] == true,
-          );
         }
       }
     }
@@ -696,6 +696,19 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         }
         if (_isHost && _quizExamId != null) {
           _sendQuizStartSignal(targetId: fromId);
+        }
+        // Gửi trạng thái hiện tại cho người mới vào
+        _sendSignal('media_state', {
+          'peerId': _myPeerId,
+          'targetId': fromId,
+          'micOn': _micOn,
+          'camOn': _camOn,
+        });
+        break;
+
+      case 'quiz_sync':
+        if (msg['examId'] == _quizExamId && _quizQuestions.isNotEmpty) {
+          _broadcastQuizProgress(targetId: fromId);
         }
         break;
 
@@ -1019,6 +1032,8 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
         _updateMyScoreEntry(finished: false);
       });
       _broadcastQuizProgress();
+      // Xin điểm hiện tại của những người đang chơi cùng đề
+      _sendSignal('quiz_sync', {'peerId': _myPeerId, 'examId': examId});
       _startQuestionTimer();
     } catch (e) {
       if (!mounted) return;
@@ -1032,9 +1047,10 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
     }
   }
 
-  void _broadcastQuizProgress() {
+  void _broadcastQuizProgress({String? targetId}) {
     _sendSignal('quiz_progress', {
       'peerId': _myPeerId,
+      'targetId': ?targetId,
       'name': _myName,
       'score': _quizMyScore,
       'correct': _quizMyCorrect,
@@ -1044,7 +1060,6 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       'eliminated': _quizEliminated,
       'finished': _quizFinished,
     });
-    _trackPresence();
   }
 
   void _handleQuizAnswer(String answerId, bool isCorrect) {
@@ -1455,7 +1470,6 @@ class _LiveMeetRoomScreenState extends State<LiveMeetRoomScreen> {
       'micOn': _micOn,
       'camOn': _camOn,
     });
-    _trackPresence();
   }
 
   void _copyRoomCode() {
